@@ -10,226 +10,346 @@
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, sans-serif; background: #111; color: #fff; }
   .hidden { display: none !important; }
+  button { padding: 12px 16px; font-size: 16px; border: 0; border-radius: 8px; background: #e91e63; color: #fff; cursor: pointer; }
+  button.cinza { background: #444; }
+  input { flex: 1; min-width: 0; padding: 12px; font-size: 16px; border-radius: 8px; border: 0; }
 
   /* TV */
-  #tv { height: 100vh; display: flex; flex-direction: column; }
-  #tvTop { display: flex; align-items: center; gap: 20px; padding: 10px 20px; background: #1c1c1c; }
-  #qr { background: #fff; padding: 6px; border-radius: 6px; }
+  #tv { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; }
+  #tvTop { display: flex; align-items: center; padding: 8px 16px; background: #1c1c1c; }
+  #qr { background: #fff; padding: 6px; border-radius: 6px; margin-right: 16px; }
   #tvInfo { flex: 1; }
-  #tvInfo h2 { margin: 0 0 4px; font-size: 20px; }
-  #tvInfo p { margin: 0; color: #aaa; font-size: 15px; }
-  #playerBox { flex: 1; background: #000; }
+  #tvInfo h2 { margin: 0 0 4px; font-size: 18px; }
+  #tvInfo p { margin: 0; color: #aaa; font-size: 14px; }
+  #playerBox { flex: 1; background: #000; min-height: 0; }
   #player { width: 100%; height: 100%; }
-  #tvFila { padding: 8px 20px; background: #1c1c1c; font-size: 15px; color: #ccc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #tvFila { padding: 10px 16px; background: #1c1c1c; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Celular */
   #cel { padding: 14px; max-width: 600px; margin: 0 auto; }
-  #cel h2 { margin: 6px 0 12px; }
-  #status { font-size: 14px; color: #8f8; margin-bottom: 10px; }
-  .linha { display: flex; gap: 8px; }
-  input { flex: 1; padding: 12px; font-size: 16px; border-radius: 8px; border: 0; }
-  button { padding: 12px 16px; font-size: 16px; border: 0; border-radius: 8px; background: #e91e63; color: #fff; cursor: pointer; }
-  button.cinza { background: #444; }
-  .item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #333; }
-  .item img { width: 96px; border-radius: 6px; }
-  .item .t { flex: 1; font-size: 14px; }
-  h3 { margin: 18px 0 6px; color: #e91e63; }
-  #controles { display: flex; gap: 8px; margin: 12px 0; }
+  .linha { display: flex; }
+  .linha > * { margin-right: 8px; }
+  .linha > *:last-child { margin-right: 0; }
+  #status { font-size: 13px; color: #8f8; margin-bottom: 8px; }
+  #resumo { background: #1c1c1c; border-radius: 10px; padding: 10px; margin-bottom: 10px; font-size: 14px; cursor: pointer; }
+  #resumo div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 3px 0; }
+  #resumo small { color: #e91e63; }
+  .acoes { margin: 8px 0; }
+  .item { display: flex; align-items: center; padding: 10px 0; border-bottom: 1px solid #333; }
+  .item img { width: 90px; border-radius: 6px; margin-right: 10px; }
+  .item .t { flex: 1; min-width: 0; font-size: 14px; margin-right: 8px; }
+  .item .q { display: block; color: #e91e63; font-size: 13px; margin-top: 3px; }
+  .modal { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0,0,0,.85); padding: 16px; overflow-y: auto; }
+  .caixa { max-width: 560px; margin: 0 auto; background: #1c1c1c; border-radius: 12px; padding: 14px; }
+  .chips button { margin: 0 6px 6px 0; padding: 8px 12px; font-size: 14px; }
 </style>
 </head>
 <body>
 
-<!-- TELA DA TV -->
 <div id="tv" class="hidden">
   <div id="tvTop">
     <div id="qr"></div>
     <div id="tvInfo">
-      <h2>Escaneie com o celular para escolher as músicas</h2>
+      <h2>Escaneie para escolher as músicas</h2>
       <p id="tvStatus">Conectando...</p>
     </div>
+    <button id="comecar">▶ Começar / Tela cheia</button>
   </div>
   <div id="playerBox"><div id="player"></div></div>
   <div id="tvFila">Fila vazia</div>
 </div>
 
-<!-- TELA DO CELULAR -->
 <div id="cel" class="hidden">
-  <h2>🎤 Karaokê</h2>
   <div id="status">Conectando à TV...</div>
+  <div id="resumo"></div>
   <div class="linha">
-    <input id="busca" placeholder="Buscar música ou artista">
-    <button onclick="buscar()">Buscar</button>
+    <input id="busca" placeholder="Música ou artista">
+    <button id="btBuscar">Buscar</button>
   </div>
-  <div id="controles">
-    <button class="cinza" onclick="enviar({tipo:'pausar'})">⏯ Pausar</button>
-    <button class="cinza" onclick="enviar({tipo:'pular'})">⏭ Pular</button>
+  <div class="linha acoes">
+    <button id="btSugestoes">✨ Sugestões</button>
+    <button class="cinza" id="btPausar">⏯</button>
+    <button class="cinza" id="btPular">⏭ Pular</button>
   </div>
-  <h3>Resultados</h3>
   <div id="resultados"></div>
-  <h3>Fila</h3>
-  <div id="filaCel"></div>
+  <button class="cinza hidden" id="btMais">Mostrar mais</button>
+</div>
+
+<div id="modalNome" class="modal hidden">
+  <div class="caixa">
+    <h3>Qual é o seu nome?</h3>
+    <div class="linha">
+      <input id="nome" maxlength="20" placeholder="Seu nome">
+      <button id="btNome">Entrar</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalFila" class="modal hidden">
+  <div class="caixa">
+    <button class="cinza" id="btFechar">Fechar</button>
+    <div id="filaCompleta"></div>
+  </div>
 </div>
 
 <script>
-const CHAVE = 'AIzaSyCTO9rSxQhm2dz6nFEZwEnh8x68M3FFdu4';
-const params = new URLSearchParams(location.search);
-const idTV = params.get('tv');
+var CHAVE = 'AIzaSyCTO9rSxQhm2dz6nFEZwEnh8x68M3FFdu4';
 
-/* ============ UTILIDADES ============ */
-async function buscaYT(q, max) {
-  const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults='
-    + (max || 8) + '&q=' + encodeURIComponent(q) + '&key=' + CHAVE;
-  const r = await fetch(url);
-  const d = await r.json();
-  if (!d.items) { alert('Erro na busca: ' + JSON.stringify(d.error || d)); return []; }
-  return d.items.map(i => ({
-    id: i.id.videoId,
-    titulo: i.snippet.title.replace(/&quot;|&#39;|&amp;/g, ' '),
-    img: i.snippet.thumbnails.default.url
-  }));
+// Músicas conhecidas, separadas por clima. Pode acrescentar as suas.
+var CLIMAS = {
+  'Sofrência': ['Evidências - Chitãozinho e Xororó', 'Infiel - Marília Mendonça', 'Boate Azul - Bruno e Marrone', 'Dormi na Praça - Bruno e Marrone', 'É o Amor - Zezé Di Camargo e Luciano', 'Todo Mundo Vai Sofrer - Marília Mendonça', 'Fio de Cabelo - Chitãozinho e Xororó', '50 Reais - Naiara Azevedo'],
+  'Festa': ['Ai Se Eu Te Pego - Michel Teló', 'Festa - Ivete Sangalo', 'Show das Poderosas - Anitta', 'Vai Malandra - Anitta', 'Sorte Grande - Ivete Sangalo', 'Whisky a Go Go - Roupa Nova', 'Não Quero Dinheiro - Tim Maia', 'Balada - Gusttavo Lima'],
+  'Pagode': ['Deixa Acontecer - Grupo Revelação', 'Tá Escrito - Grupo Revelação', 'Cheia de Manias - Raça Negra', 'É Tarde Demais - Raça Negra', 'Temporal - Art Popular', 'Deixa a Vida Me Levar - Zeca Pagodinho', 'Verdade - Zeca Pagodinho', 'Depois do Prazer - Só Pra Contrariar'],
+  'Rock nacional': ['Exagerado - Cazuza', 'Tempo Perdido - Legião Urbana', 'Anna Julia - Los Hermanos', 'Pro Dia Nascer Feliz - Barão Vermelho', 'Que País É Este - Legião Urbana', 'Primeiros Erros - Capital Inicial', 'Mulher de Fases - Raimundos', 'Lanterna dos Afogados - Paralamas'],
+  'Internacional': ['Bohemian Rhapsody - Queen', 'I Will Survive - Gloria Gaynor', 'Livin on a Prayer - Bon Jovi', 'Sweet Caroline - Neil Diamond', 'Dancing Queen - ABBA', 'Wonderwall - Oasis', 'Total Eclipse of the Heart - Bonnie Tyler', 'Shallow - Lady Gaga']
+};
+
+var idTV = new URLSearchParams(location.search).get('tv');
+function $(id) { return document.getElementById(id); }
+function ler(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function gravar(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+function normal(s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function climaDe(titulo) {
+  var t = normal(titulo);
+  for (var c in CLIMAS) {
+    for (var i = 0; i < CLIMAS[c].length; i++) {
+      var p = CLIMAS[c][i].split(' - ');
+      if (t.indexOf(normal(p[1])) >= 0 || t.indexOf(normal(p[0])) >= 0) return c;
+    }
+  }
+  return null;
+}
+function sortear(lista) { return lista[Math.floor(Math.random() * lista.length)]; }
+
+/* Cada busca pede 50 resultados (gasta a mesma cota que pedir 8) e fica guardada. */
+function buscaYT(q) {
+  var chaveCache = 'busca:' + normal(q);
+  var salvo = ler(chaveCache);
+  if (salvo) return Promise.resolve(JSON.parse(salvo));
+  var url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=50&q='
+    + encodeURIComponent(q) + '&key=' + CHAVE;
+  return fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d.items) throw new Error((d.error && d.error.message) || 'Erro na busca');
+    var lista = d.items.map(function (i) {
+      var a = document.createElement('textarea');
+      a.innerHTML = i.snippet.title;
+      return { id: i.id.videoId, titulo: a.value, img: i.snippet.thumbnails.default.url };
+    });
+    gravar(chaveCache, JSON.stringify(lista));
+    return lista;
+  });
 }
 
-/* ============ MODO TV ============ */
-if (!idTV) {
-  document.getElementById('tv').classList.remove('hidden');
-  iniciarTV();
-} else {
-  document.getElementById('cel').classList.remove('hidden');
-  iniciarCelular();
+function linhaMusica(titulo, quem, img, textoBotao, acao) {
+  var d = document.createElement('div'); d.className = 'item';
+  if (img) { var im = document.createElement('img'); im.src = img; d.appendChild(im); }
+  var t = document.createElement('div'); t.className = 't'; t.textContent = titulo;
+  if (quem) { var q = document.createElement('span'); q.className = 'q'; q.textContent = '🎤 ' + quem; t.appendChild(q); }
+  d.appendChild(t);
+  if (textoBotao) {
+    var b = document.createElement('button'); b.textContent = textoBotao;
+    b.onclick = function () { acao(b); };
+    d.appendChild(b);
+  }
+  return d;
 }
 
+/* ============ TV ============ */
 function iniciarTV() {
-  let fila = [];
-  let atual = null;
-  let ytPlayer = null;
-  let conexoes = [];
+  var fila = JSON.parse(ler('fila') || '[]');
+  var atual = null, ytPlayer = null, pronto = false, iniciado = false, buscando = false, conexoes = [], peer;
 
-  const peer = new Peer();
-  peer.on('open', id => {
-    const link = location.origin + location.pathname + '?tv=' + id;
-    new QRCode(document.getElementById('qr'), { text: link, width: 110, height: 110 });
-    document.getElementById('tvStatus').textContent = 'Pronto. Aguardando celular...';
-  });
-  peer.on('connection', c => {
-    conexoes.push(c);
-    c.on('open', () => { document.getElementById('tvStatus').textContent = 'Celular conectado!'; avisar(); });
-    c.on('data', msg => tratar(msg));
-  });
+  var meuId = ler('idTV');
+  if (!meuId) { meuId = 'karaoke-' + Math.random().toString(36).slice(2, 10); gravar('idTV', meuId); }
+  new QRCode($('qr'), { text: location.origin + location.pathname + '?tv=' + meuId, width: 96, height: 96 });
+
+  function ligar() {
+    peer = new Peer(meuId);
+    peer.on('open', function () { $('tvStatus').textContent = 'Pronto. Aguardando celular...'; });
+    peer.on('connection', function (c) {
+      conexoes.push(c);
+      c.on('open', function () { $('tvStatus').textContent = 'Celular conectado!'; avisar(); });
+      c.on('data', tratar);
+      c.on('close', function () { conexoes = conexoes.filter(function (x) { return x !== c; }); });
+    });
+    peer.on('disconnected', function () {
+      setTimeout(function () { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 3000);
+    });
+    peer.on('error', function (e) {
+      $('tvStatus').textContent = 'Reconectando...';
+      if (e.type === 'unavailable-id' || peer.destroyed) { peer.destroy(); setTimeout(ligar, 5000); }
+    });
+  }
+  ligar();
 
   function avisar() {
-    const estado = { tipo: 'estado', atual: atual, fila: fila };
-    conexoes.forEach(c => { if (c.open) c.send(estado); });
-    document.getElementById('tvFila').textContent = fila.length
-      ? 'A seguir: ' + fila.map(m => m.titulo).join('  •  ')
-      : 'Fila vazia';
+    gravar('fila', JSON.stringify(fila));
+    conexoes.forEach(function (c) { if (c.open) c.send({ tipo: 'estado', atual: atual, fila: fila }); });
+    var partes = [];
+    if (atual) partes.push('▶ ' + (atual.quem || 'Automática'));
+    if (fila.length) partes.push('A seguir: ' + fila.slice(0, 3).map(function (m) { return m.quem + ' (' + m.titulo.slice(0, 30) + ')'; }).join('  •  '));
+    $('tvFila').textContent = partes.join('   |   ') || 'Fila vazia';
   }
 
   function tratar(msg) {
-    if (msg.tipo === 'add') {
-      fila.push(msg.musica);
-      if (!atual) tocarProxima();
-      avisar();
-    } else if (msg.tipo === 'pular') {
-      tocarProxima();
-    } else if (msg.tipo === 'pausar') {
-      if (!ytPlayer) return;
-      const s = ytPlayer.getPlayerState();
-      if (s === 1) ytPlayer.pauseVideo(); else ytPlayer.playVideo();
-    } else if (msg.tipo === 'remover') {
-      fila.splice(msg.indice, 1);
-      avisar();
-    }
-  }
-
-  async function tocarProxima() {
-    if (fila.length) {
-      atual = fila.shift();
-    } else if (atual) {
-      // fila vazia: sugere uma parecida com a última
-      const base = atual.titulo.replace(/karaok[eê]|instrumental|playback/gi, '').trim();
-      const lista = await buscaYT(base + ' karaokê', 10);
-      const nova = lista.find(m => m.id !== atual.id);
-      atual = nova ? nova : null;
-    }
-    if (atual) {
-      if (ytPlayer) ytPlayer.loadVideoById(atual.id);
-      else criarPlayer(atual.id);
+    if (msg.tipo === 'add') { fila.push(msg.musica); if (!atual) tocarProxima(); }
+    else if (msg.tipo === 'pular') tocarProxima();
+    else if (msg.tipo === 'remover') fila = fila.filter(function (m) { return m.uid !== msg.uid; });
+    else if (msg.tipo === 'pausar' && pronto) {
+      if (ytPlayer.getPlayerState() === 1) ytPlayer.pauseVideo(); else ytPlayer.playVideo();
     }
     avisar();
   }
 
-  function criarPlayer(videoId) {
-    const tag = document.createElement('script');
-    tag.src = 'https://www.youtube.com/iframe_api';
-    document.head.appendChild(tag);
-    window.onYouTubeIframeAPIReady = () => {
-      ytPlayer = new YT.Player('player', {
-        width: '100%', height: '100%', videoId: videoId,
-        playerVars: { autoplay: 1, rel: 0 },
-        events: {
-          onReady: e => e.target.playVideo(),
-          onStateChange: e => { if (e.data === 0) tocarProxima(); }
-        }
-      });
-    };
+  function tocar(m) {
+    atual = m;
+    if (pronto) ytPlayer.loadVideoById(m.id);
+    avisar();
   }
+
+  function tocarProxima() {
+    if (fila.length) return tocar(fila.shift());
+    if (!atual || buscando) return;
+    var clima = climaDe(atual.titulo) || 'Festa';
+    var anterior = atual.id;
+    buscando = true;
+    buscaYT(sortear(CLIMAS[clima]) + ' karaokê').then(function (lista) {
+      buscando = false;
+      if (fila.length) return tocar(fila.shift());
+      var nova = lista.filter(function (m) { return m.id !== anterior; })[0];
+      if (nova) tocar(nova);
+    }).catch(function () { buscando = false; });
+  }
+
+  function criarPlayer() {
+    ytPlayer = new YT.Player('player', {
+      width: '100%', height: '100%',
+      playerVars: { autoplay: 1, rel: 0, fs: 0 },
+      events: {
+        onReady: function () { pronto = true; if (atual) ytPlayer.loadVideoById(atual.id); },
+        onStateChange: function (e) { if (e.data === 0) tocarProxima(); },
+        onError: function () { setTimeout(tocarProxima, 2000); }
+      }
+    });
+  }
+  window.onYouTubeIframeAPIReady = criarPlayer;
+  var tag = document.createElement('script');
+  tag.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(tag);
+
+  $('comecar').onclick = function () {
+    var el = document.documentElement;
+    var cheia = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (cheia) cheia.call(el);
+    if (!iniciado && !atual && fila.length) tocarProxima();
+    else if (pronto && atual) ytPlayer.playVideo();
+    iniciado = true;
+  };
+  avisar();
 }
 
-/* ============ MODO CELULAR ============ */
+/* ============ CELULAR ============ */
 function iniciarCelular() {
-  const peer = new Peer();
-  window.conn = null;
-  peer.on('open', () => {
-    window.conn = peer.connect(idTV);
-    window.conn.on('open', () => { document.getElementById('status').textContent = 'Conectado à TV ✔'; });
-    window.conn.on('data', msg => { if (msg.tipo === 'estado') desenharFila(msg); });
-  });
-}
+  var nome = ler('nome') || '', conn = null, peer = null, resultados = [], mostrados = 0;
+  var estado = { atual: null, fila: [] };
 
-function enviar(msg) {
-  if (window.conn && window.conn.open) window.conn.send(msg);
-  else alert('Ainda não conectou à TV.');
-}
+  function status(t, ok) { $('status').textContent = t; $('status').style.color = ok ? '#8f8' : '#fb6'; }
 
-async function buscar() {
-  const q = document.getElementById('busca').value.trim();
-  if (!q) return;
-  const lista = await buscaYT(q + ' karaokê', 8);
-  const box = document.getElementById('resultados');
-  box.innerHTML = '';
-  lista.forEach(m => {
-    const d = document.createElement('div');
-    d.className = 'item';
-    d.innerHTML = '<img src="' + m.img + '"><div class="t">' + m.titulo + '</div>';
-    const b = document.createElement('button');
-    b.textContent = '+ Fila';
-    b.onclick = () => { enviar({ tipo: 'add', musica: m }); b.textContent = '✔'; };
-    d.appendChild(b);
-    box.appendChild(d);
-  });
-}
-
-function desenharFila(estado) {
-  const box = document.getElementById('filaCel');
-  box.innerHTML = '';
-  if (estado.atual) {
-    const a = document.createElement('div');
-    a.className = 'item';
-    a.innerHTML = '<div class="t">▶ Tocando: ' + estado.atual.titulo + '</div>';
-    box.appendChild(a);
+  function conectar() {
+    if (conn && conn.open) return;
+    if (peer) peer.destroy();
+    peer = new Peer();
+    peer.on('open', function () {
+      conn = peer.connect(idTV, { reliable: true });
+      conn.on('open', function () { status((nome ? nome + ', você está ' : 'Você está ') + 'conectado à TV ✔', true); });
+      conn.on('data', function (msg) { if (msg.tipo === 'estado') { estado = msg; desenharFila(); } });
+      conn.on('close', function () { status('Conexão caiu. Reconectando...'); });
+    });
+    peer.on('error', function () { status('Sem conexão. Tentando de novo...'); });
   }
-  estado.fila.forEach((m, i) => {
-    const d = document.createElement('div');
-    d.className = 'item';
-    d.innerHTML = '<div class="t">' + (i + 1) + '. ' + m.titulo + '</div>';
-    const b = document.createElement('button');
-    b.className = 'cinza';
-    b.textContent = '✖';
-    b.onclick = () => enviar({ tipo: 'remover', indice: i });
-    d.appendChild(b);
-    box.appendChild(d);
-  });
+  conectar();
+  setInterval(conectar, 8000);
+
+  function enviar(msg) {
+    if (conn && conn.open) { conn.send(msg); return true; }
+    alert('Reconectando à TV. Tente de novo em alguns segundos.');
+    return false;
+  }
+
+  function desenharFila() {
+    var r = $('resumo'); r.textContent = '';
+    function linha(txt) { var d = document.createElement('div'); d.textContent = txt; r.appendChild(d); }
+    linha(estado.atual ? '▶ ' + (estado.atual.quem || 'Automática') + ': ' + estado.atual.titulo : 'Nada tocando');
+    estado.fila.slice(0, 3).forEach(function (m, i) { linha((i + 1) + '. ' + m.quem + ': ' + m.titulo); });
+    var s = document.createElement('small'); s.textContent = 'Toque para ver a fila (' + estado.fila.length + ')'; r.appendChild(s);
+
+    var f = $('filaCompleta'); f.textContent = '';
+    if (!estado.fila.length) f.appendChild(linhaMusica('Fila vazia'));
+    estado.fila.forEach(function (m, i) {
+      f.appendChild(linhaMusica((i + 1) + '. ' + m.titulo, m.quem, null, '✖', function () {
+        if (confirm('Tirar da fila a música de ' + m.quem + '?')) enviar({ tipo: 'remover', uid: m.uid });
+      }));
+    });
+  }
+
+  function mostrarMais() {
+    resultados.slice(mostrados, mostrados + 15).forEach(function (m) {
+      $('resultados').appendChild(linhaMusica(m.titulo, null, m.img, '+ Fila', function (b) {
+        var musica = { id: m.id, titulo: m.titulo, quem: nome, uid: Date.now() + '-' + Math.random() };
+        if (enviar({ tipo: 'add', musica: musica })) b.textContent = '✔';
+      }));
+    });
+    mostrados += 15;
+    $('btMais').classList.toggle('hidden', mostrados >= resultados.length);
+  }
+
+  function buscar(q) {
+    var box = $('resultados'); box.textContent = 'Buscando...';
+    $('btMais').classList.add('hidden');
+    buscaYT(q + ' karaokê').then(function (lista) {
+      resultados = lista; mostrados = 0; box.textContent = '';
+      if (!lista.length) box.textContent = 'Nada encontrado.';
+      mostrarMais();
+    }).catch(function (e) { box.textContent = 'Não deu para buscar: ' + e.message; });
+  }
+
+  function sugerir(clima) {
+    var box = $('resultados'); box.textContent = '';
+    $('btMais').classList.add('hidden');
+    var chips = document.createElement('div'); chips.className = 'chips';
+    Object.keys(CLIMAS).forEach(function (c) {
+      var b = document.createElement('button');
+      b.textContent = c; b.className = c === clima ? '' : 'cinza';
+      b.onclick = function () { sugerir(c); };
+      chips.appendChild(b);
+    });
+    box.appendChild(chips);
+    CLIMAS[clima].forEach(function (s) {
+      box.appendChild(linhaMusica(s, null, null, 'Ver', function () { buscar(s); }));
+    });
+  }
+
+  $('btBuscar').onclick = function () { var q = $('busca').value.trim(); if (q) buscar(q); };
+  $('busca').onkeydown = function (e) { if (e.key === 'Enter') $('btBuscar').onclick(); };
+  $('btSugestoes').onclick = function () { sugerir((estado.atual && climaDe(estado.atual.titulo)) || 'Festa'); };
+  $('btMais').onclick = mostrarMais;
+  $('btPausar').onclick = function () { enviar({ tipo: 'pausar' }); };
+  $('btPular').onclick = function () { if (confirm('Pular a música atual?')) enviar({ tipo: 'pular' }); };
+  $('resumo').onclick = function () { $('modalFila').classList.remove('hidden'); };
+  $('btFechar').onclick = function () { $('modalFila').classList.add('hidden'); };
+  $('btNome').onclick = function () {
+    var n = $('nome').value.trim();
+    if (!n) return;
+    nome = n; gravar('nome', n); $('modalNome').classList.add('hidden');
+    if (conn && conn.open) status(n + ', você está conectado à TV ✔', true);
+  };
+  if (!nome) $('modalNome').classList.remove('hidden');
+  desenharFila();
 }
+
+if (idTV) { $('cel').classList.remove('hidden'); iniciarCelular(); }
+else { $('tv').classList.remove('hidden'); iniciarTV(); }
 </script>
 </body>
 </html>
