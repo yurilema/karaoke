@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karaokê</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #111; color: #fff; }
+  .hidden { display: none !important; }
+
+  /* TV */
+  #tv { height: 100vh; display: flex; flex-direction: column; }
+  #tvTop { display: flex; align-items: center; gap: 20px; padding: 10px 20px; background: #1c1c1c; }
+  #qr { background: #fff; padding: 6px; border-radius: 6px; }
+  #tvInfo { flex: 1; }
+  #tvInfo h2 { margin: 0 0 4px; font-size: 20px; }
+  #tvInfo p { margin: 0; color: #aaa; font-size: 15px; }
+  #playerBox { flex: 1; background: #000; }
+  #player { width: 100%; height: 100%; }
+  #tvFila { padding: 8px 20px; background: #1c1c1c; font-size: 15px; color: #ccc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Celular */
+  #cel { padding: 14px; max-width: 600px; margin: 0 auto; }
+  #cel h2 { margin: 6px 0 12px; }
+  #status { font-size: 14px; color: #8f8; margin-bottom: 10px; }
+  .linha { display: flex; gap: 8px; }
+  input { flex: 1; padding: 12px; font-size: 16px; border-radius: 8px; border: 0; }
+  button { padding: 12px 16px; font-size: 16px; border: 0; border-radius: 8px; background: #e91e63; color: #fff; cursor: pointer; }
+  button.cinza { background: #444; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #333; }
+  .item img { width: 96px; border-radius: 6px; }
+  .item .t { flex: 1; font-size: 14px; }
+  h3 { margin: 18px 0 6px; color: #e91e63; }
+  #controles { display: flex; gap: 8px; margin: 12px 0; }
+</style>
+</head>
+<body>
+
+<!-- TELA DA TV -->
+<div id="tv" class="hidden">
+  <div id="tvTop">
+    <div id="qr"></div>
+    <div id="tvInfo">
+      <h2>Escaneie com o celular para escolher as músicas</h2>
+      <p id="tvStatus">Conectando...</p>
+    </div>
+  </div>
+  <div id="playerBox"><div id="player"></div></div>
+  <div id="tvFila">Fila vazia</div>
+</div>
+
+<!-- TELA DO CELULAR -->
+<div id="cel" class="hidden">
+  <h2>🎤 Karaokê</h2>
+  <div id="status">Conectando à TV...</div>
+  <div class="linha">
+    <input id="busca" placeholder="Buscar música ou artista">
+    <button onclick="buscar()">Buscar</button>
+  </div>
+  <div id="controles">
+    <button class="cinza" onclick="enviar({tipo:'pausar'})">⏯ Pausar</button>
+    <button class="cinza" onclick="enviar({tipo:'pular'})">⏭ Pular</button>
+  </div>
+  <h3>Resultados</h3>
+  <div id="resultados"></div>
+  <h3>Fila</h3>
+  <div id="filaCel"></div>
+</div>
+
+<script>
+const CHAVE = 'AIzaSyCTO9rSxQhm2dz6nFEZwEnh8x68M3FFdu4';
+const params = new URLSearchParams(location.search);
+const idTV = params.get('tv');
+
+/* ============ UTILIDADES ============ */
+async function buscaYT(q, max) {
+  const url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults='
+    + (max || 8) + '&q=' + encodeURIComponent(q) + '&key=' + CHAVE;
+  const r = await fetch(url);
+  const d = await r.json();
+  if (!d.items) { alert('Erro na busca: ' + JSON.stringify(d.error || d)); return []; }
+  return d.items.map(i => ({
+    id: i.id.videoId,
+    titulo: i.snippet.title.replace(/&quot;|&#39;|&amp;/g, ' '),
+    img: i.snippet.thumbnails.default.url
+  }));
+}
+
+/* ============ MODO TV ============ */
+if (!idTV) {
+  document.getElementById('tv').classList.remove('hidden');
+  iniciarTV();
+} else {
+  document.getElementById('cel').classList.remove('hidden');
+  iniciarCelular();
+}
+
+function iniciarTV() {
+  let fila = [];
+  let atual = null;
+  let ytPlayer = null;
+  let conexoes = [];
+
+  const peer = new Peer();
+  peer.on('open', id => {
+    const link = location.origin + location.pathname + '?tv=' + id;
+    new QRCode(document.getElementById('qr'), { text: link, width: 110, height: 110 });
+    document.getElementById('tvStatus').textContent = 'Pronto. Aguardando celular...';
+  });
+  peer.on('connection', c => {
+    conexoes.push(c);
+    c.on('open', () => { document.getElementById('tvStatus').textContent = 'Celular conectado!'; avisar(); });
+    c.on('data', msg => tratar(msg));
+  });
+
+  function avisar() {
+    const estado = { tipo: 'estado', atual: atual, fila: fila };
+    conexoes.forEach(c => { if (c.open) c.send(estado); });
+    document.getElementById('tvFila').textContent = fila.length
+      ? 'A seguir: ' + fila.map(m => m.titulo).join('  •  ')
+      : 'Fila vazia';
+  }
+
+  function tratar(msg) {
+    if (msg.tipo === 'add') {
+      fila.push(msg.musica);
+      if (!atual) tocarProxima();
+      avisar();
+    } else if (msg.tipo === 'pular') {
+      tocarProxima();
+    } else if (msg.tipo === 'pausar') {
+      if (!ytPlayer) return;
+      const s = ytPlayer.getPlayerState();
+      if (s === 1) ytPlayer.pauseVideo(); else ytPlayer.playVideo();
+    } else if (msg.tipo === 'remover') {
+      fila.splice(msg.indice, 1);
+      avisar();
+    }
+  }
+
+  async function tocarProxima() {
+    if (fila.length) {
+      atual = fila.shift();
+    } else if (atual) {
+      // fila vazia: sugere uma parecida com a última
+      const base = atual.titulo.replace(/karaok[eê]|instrumental|playback/gi, '').trim();
+      const lista = await buscaYT(base + ' karaokê', 10);
+      const nova = lista.find(m => m.id !== atual.id);
+      atual = nova ? nova : null;
+    }
+    if (atual) {
+      if (ytPlayer) ytPlayer.loadVideoById(atual.id);
+      else criarPlayer(atual.id);
+    }
+    avisar();
+  }
+
+  function criarPlayer(videoId) {
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(tag);
+    window.onYouTubeIframeAPIReady = () => {
+      ytPlayer = new YT.Player('player', {
+        width: '100%', height: '100%', videoId: videoId,
+        playerVars: { autoplay: 1, rel: 0 },
+        events: {
+          onReady: e => e.target.playVideo(),
+          onStateChange: e => { if (e.data === 0) tocarProxima(); }
+        }
+      });
+    };
+  }
+}
+
+/* ============ MODO CELULAR ============ */
+function iniciarCelular() {
+  const peer = new Peer();
+  window.conn = null;
+  peer.on('open', () => {
+    window.conn = peer.connect(idTV);
+    window.conn.on('open', () => { document.getElementById('status').textContent = 'Conectado à TV ✔'; });
+    window.conn.on('data', msg => { if (msg.tipo === 'estado') desenharFila(msg); });
+  });
+}
+
+function enviar(msg) {
+  if (window.conn && window.conn.open) window.conn.send(msg);
+  else alert('Ainda não conectou à TV.');
+}
+
+async function buscar() {
+  const q = document.getElementById('busca').value.trim();
+  if (!q) return;
+  const lista = await buscaYT(q + ' karaokê', 8);
+  const box = document.getElementById('resultados');
+  box.innerHTML = '';
+  lista.forEach(m => {
+    const d = document.createElement('div');
+    d.className = 'item';
+    d.innerHTML = '<img src="' + m.img + '"><div class="t">' + m.titulo + '</div>';
+    const b = document.createElement('button');
+    b.textContent = '+ Fila';
+    b.onclick = () => { enviar({ tipo: 'add', musica: m }); b.textContent = '✔'; };
+    d.appendChild(b);
+    box.appendChild(d);
+  });
+}
+
+function desenharFila(estado) {
+  const box = document.getElementById('filaCel');
+  box.innerHTML = '';
+  if (estado.atual) {
+    const a = document.createElement('div');
+    a.className = 'item';
+    a.innerHTML = '<div class="t">▶ Tocando: ' + estado.atual.titulo + '</div>';
+    box.appendChild(a);
+  }
+  estado.fila.forEach((m, i) => {
+    const d = document.createElement('div');
+    d.className = 'item';
+    d.innerHTML = '<div class="t">' + (i + 1) + '. ' + m.titulo + '</div>';
+    const b = document.createElement('button');
+    b.className = 'cinza';
+    b.textContent = '✖';
+    b.onclick = () => enviar({ tipo: 'remover', indice: i });
+    d.appendChild(b);
+    box.appendChild(d);
+  });
+}
+</script>
+</body>
+</html>
