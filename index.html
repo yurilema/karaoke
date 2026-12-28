@@ -16,14 +16,15 @@
 
   /* TV */
   #tv { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; }
-  #tvTop { display: flex; align-items: center; padding: 8px 16px; background: #1c1c1c; }
-  #qr { background: #fff; padding: 6px; border-radius: 6px; margin-right: 16px; }
-  #tvInfo { flex: 1; }
-  #tvInfo h2 { margin: 0 0 4px; font-size: 18px; }
-  #tvInfo p { margin: 0; color: #aaa; font-size: 14px; }
+  /* QR code e botão pequenos, por cima do vídeo, nos cantos */
+  #tvTop { position: absolute; top: 8px; left: 8px; z-index: 10; width: 92px; text-align: center; pointer-events: none; }
+  #qr { background: #fff; padding: 5px; border-radius: 6px; width: 92px; height: 92px; }
+  #tvInfo { margin-top: 4px; font-size: 11px; line-height: 1.25; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+  #tvInfo p { margin: 2px 0 0; color: #ccc; }
+  #comecar { position: absolute; top: 8px; right: 8px; z-index: 10; padding: 6px 10px; font-size: 12px; opacity: .85; }
   #playerBox { flex: 1; background: #000; min-height: 0; }
   #player { width: 100%; height: 100%; }
-  #tvFila { padding: 10px 16px; background: #1c1c1c; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #tvFila { padding: 4px 12px; background: #000; color: #ccc; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Celular */
   #cel { padding: 14px; max-width: 600px; margin: 0 auto; }
@@ -50,11 +51,11 @@
   <div id="tvTop">
     <div id="qr"></div>
     <div id="tvInfo">
-      <h2>Escaneie para escolher as músicas</h2>
+      Escaneie para escolher
       <p id="tvStatus">Conectando...</p>
     </div>
-    <button id="comecar">▶ Começar / Tela cheia</button>
   </div>
+  <button id="comecar">▶ Começar</button>
   <div id="playerBox"><div id="player"></div></div>
   <div id="tvFila">Fila vazia</div>
 </div>
@@ -162,7 +163,7 @@ function iniciarTV() {
 
   var meuId = ler('idTV');
   if (!meuId) { meuId = 'karaoke-' + Math.random().toString(36).slice(2, 10); gravar('idTV', meuId); }
-  new QRCode($('qr'), { text: location.origin + location.pathname + '?tv=' + meuId, width: 96, height: 96 });
+  new QRCode($('qr'), { text: location.origin + location.pathname + '?tv=' + meuId, width: 82, height: 82 });
 
   function ligar() {
     peer = new Peer(meuId);
@@ -245,6 +246,8 @@ function iniciarTV() {
     if (!iniciado && !atual && fila.length) tocarProxima();
     else if (pronto && atual) ytPlayer.playVideo();
     iniciado = true;
+    $('comecar').textContent = '⛶';
+    $('comecar').style.opacity = '.4';
   };
   avisar();
 }
@@ -353,3 +356,4 @@ else { $('tv').classList.remove('hidden'); iniciarTV(); }
 </script>
 </body>
 </html>
+
