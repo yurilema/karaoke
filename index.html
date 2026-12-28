@@ -16,15 +16,20 @@
 
   /* TV */
   #tv { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; }
-  /* QR code e botão pequenos, por cima do vídeo, nos cantos */
-  #tvTop { position: absolute; top: 90px; left: 8px; z-index: 10; width: 92px; text-align: center; pointer-events: none; }
-  #qr { background: #fff; padding: 5px; border-radius: 6px; width: 92px; height: 92px; }
-  #tvInfo { margin-top: 4px; font-size: 11px; line-height: 1.25; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+  /* QR code alinhado com o ícone do canal; botão abaixo do som, legenda e engrenagem */
+  #tvTop { position: absolute; top: 90px; left: 30px; z-index: 10; width: 122px; text-align: center; pointer-events: none; }
+  #qr { background: #fff; padding: 6px; border-radius: 6px; width: 122px; height: 122px; }
+  #tvInfo { margin-top: 4px; font-size: 12px; line-height: 1.25; text-shadow: 0 0 4px #000, 0 0 4px #000; }
   #tvInfo p { margin: 2px 0 0; color: #ccc; }
-  #comecar { position: absolute; top: 90px; right: 8px; z-index: 10; padding: 6px 10px; font-size: 12px; opacity: .85; }
+  #comecar { position: absolute; top: 66px; right: 28px; z-index: 10; width: 140px; padding: 8px 4px; font-size: 13px; }
+  .some { visibility: hidden; }
   #playerBox { flex: 1; background: #000; min-height: 0; }
   #player { width: 100%; height: 100%; }
-  #tvFila { padding: 4px 12px; background: #000; color: #ccc; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #tvFila { display: flex; padding: 5px 30px; background: #000; }
+  #tvFila div { flex: 1; min-width: 0; margin-right: 24px; white-space: nowrap; overflow: hidden; }
+  #tvFila b, #tvFila span { display: block; overflow: hidden; text-overflow: ellipsis; }
+  #tvFila b { color: #ff4f8b; font-size: 15px; }
+  #tvFila span { color: #fff; font-size: 19px; }
 
   /* Celular */
   #cel { padding: 14px; max-width: 600px; margin: 0 auto; }
@@ -42,7 +47,6 @@
   .item .q { display: block; color: #e91e63; font-size: 13px; margin-top: 3px; }
   .modal { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0,0,0,.85); padding: 16px; overflow-y: auto; }
   .caixa { max-width: 560px; margin: 0 auto; background: #1c1c1c; border-radius: 12px; padding: 14px; }
-  .chips button { margin: 0 6px 6px 0; padding: 8px 12px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -55,7 +59,7 @@
       <p id="tvStatus">Conectando...</p>
     </div>
   </div>
-  <button id="comecar">▶ Começar</button>
+  <button id="comecar">⛶ Tela cheia</button>
   <div id="playerBox"><div id="player"></div></div>
   <div id="tvFila">Fila vazia</div>
 </div>
@@ -71,6 +75,7 @@
     <button id="btSugestoes">✨ Sugestões</button>
     <button class="cinza" id="btPausar">⏯</button>
     <button class="cinza" id="btPular">⏭ Pular</button>
+    <button class="cinza" id="btQR">📺 QR</button>
   </div>
   <div id="resultados"></div>
   <button class="cinza hidden" id="btMais">Mostrar mais</button>
@@ -96,14 +101,40 @@
 <script>
 var CHAVE = 'AIzaSyCTO9rSxQhm2dz6nFEZwEnh8x68M3FFdu4';
 
-// Músicas conhecidas, separadas por clima. Pode acrescentar as suas.
-var CLIMAS = {
-  'Sofrência': ['Evidências - Chitãozinho e Xororó', 'Infiel - Marília Mendonça', 'Boate Azul - Bruno e Marrone', 'Dormi na Praça - Bruno e Marrone', 'É o Amor - Zezé Di Camargo e Luciano', 'Todo Mundo Vai Sofrer - Marília Mendonça', 'Fio de Cabelo - Chitãozinho e Xororó', '50 Reais - Naiara Azevedo'],
-  'Festa': ['Ai Se Eu Te Pego - Michel Teló', 'Festa - Ivete Sangalo', 'Show das Poderosas - Anitta', 'Vai Malandra - Anitta', 'Sorte Grande - Ivete Sangalo', 'Whisky a Go Go - Roupa Nova', 'Não Quero Dinheiro - Tim Maia', 'Balada - Gusttavo Lima'],
-  'Pagode': ['Deixa Acontecer - Grupo Revelação', 'Tá Escrito - Grupo Revelação', 'Cheia de Manias - Raça Negra', 'É Tarde Demais - Raça Negra', 'Temporal - Art Popular', 'Deixa a Vida Me Levar - Zeca Pagodinho', 'Verdade - Zeca Pagodinho', 'Depois do Prazer - Só Pra Contrariar'],
-  'Rock nacional': ['Exagerado - Cazuza', 'Tempo Perdido - Legião Urbana', 'Anna Julia - Los Hermanos', 'Pro Dia Nascer Feliz - Barão Vermelho', 'Que País É Este - Legião Urbana', 'Primeiros Erros - Capital Inicial', 'Mulher de Fases - Raimundos', 'Lanterna dos Afogados - Paralamas'],
-  'Internacional': ['Bohemian Rhapsody - Queen', 'I Will Survive - Gloria Gaynor', 'Livin on a Prayer - Bon Jovi', 'Sweet Caroline - Neil Diamond', 'Dancing Queen - ABBA', 'Wonderwall - Oasis', 'Total Eclipse of the Heart - Bonnie Tyler', 'Shallow - Lady Gaga']
-};
+// Catálogo: gênero|clima|época|músicas. Pode acrescentar as suas no mesmo formato.
+var CATALOGO = `
+sertanejo|sofrencia|80|Fio de Cabelo - Chitãozinho e Xororó;Dormi na Praça - Bruno e Marrone
+sertanejo|romantico|90|Evidências - Chitãozinho e Xororó;É o Amor - Zezé Di Camargo e Luciano;Pense em Mim - Leandro e Leonardo;Nuvem de Lágrimas - Chitãozinho e Xororó;No Dia em Que Eu Saí de Casa - Zezé Di Camargo e Luciano;Cabecinha no Ombro - Almir Sater
+sertanejo|sofrencia|90|Entre Tapas e Beijos - Leandro e Leonardo;Página de Amigos - Chitãozinho e Xororó;Temporal de Amor - Leandro e Leonardo
+sertanejo|sofrencia|00|Boate Azul - Bruno e Marrone;Choram as Rosas - Bruno e Marrone;Borboletas - Victor e Leo
+sertanejo|sofrencia|10|Infiel - Marília Mendonça;Todo Mundo Vai Sofrer - Marília Mendonça;50 Reais - Naiara Azevedo;Medo Bobo - Maiara e Maraisa;10% - Maiara e Maraisa;Homem de Família - Gusttavo Lima;Te Assumi Pro Brasil - Matheus e Kauan;Leão - Marília Mendonça;Supera - Marília Mendonça;Apelido Carinhoso - Gusttavo Lima
+sertanejo|festa|10|Balada - Gusttavo Lima;Ai Se Eu Te Pego - Michel Teló;Camaro Amarelo - Munhoz e Mariano;Fugidinha - Michel Teló;Humilde Residência - Michel Teló
+pagode|romantico|90|Cheia de Manias - Raça Negra;É Tarde Demais - Raça Negra;Depois do Prazer - Só Pra Contrariar;Essa Tal Liberdade - Só Pra Contrariar;Temporal - Art Popular;Domingo - Só Pra Contrariar;Me Apaixonei Pela Pessoa Errada - Exaltasamba;Telegrama - Exaltasamba;Derê - Soweto;Farol das Estrelas - Soweto;Que Se Chama Amor - Só Pra Contrariar;Cigana - Raça Negra;Doce Paixão - Raça Negra
+pagode|festa|90|Marrom Bombom - Os Morenos;Pimpolho - Art Popular;A Barata - Só Pra Contrariar
+pagode|festa|00|Deixa a Vida Me Levar - Zeca Pagodinho;Tá Escrito - Grupo Revelação;Deixa Acontecer - Grupo Revelação;Coração Radiante - Grupo Revelação
+pagode|festa|80|Vou Festejar - Beth Carvalho;Não Deixe o Samba Morrer - Alcione;Verdade - Zeca Pagodinho;Coisinha do Pai - Beth Carvalho;O Show Tem Que Continuar - Fundo de Quintal
+rock|hino|80|Exagerado - Cazuza;Pro Dia Nascer Feliz - Barão Vermelho;Que País É Este - Legião Urbana;Tempo Perdido - Legião Urbana;Sonífera Ilha - Titãs;Óculos - Paralamas do Sucesso;Lanterna dos Afogados - Paralamas do Sucesso;Primeiros Erros - Capital Inicial;Toda Forma de Poder - Engenheiros do Hawaii;Infinita Highway - Engenheiros do Hawaii;Olhar 43 - RPM;Marvin - Titãs;Flores - Titãs;Meu Erro - Paralamas do Sucesso;Bete Balanço - Barão Vermelho;Faroeste Caboclo - Legião Urbana;Pais e Filhos - Legião Urbana
+rock|festa|90|Mulher de Fases - Raimundos;Anna Julia - Los Hermanos;Garota Nacional - Skank;Pelados em Santos - Mamonas Assassinas;Vira-Vira - Mamonas Assassinas;Vou Deixar - Skank;É Uma Partida de Futebol - Skank
+rock|romantico|90|Resposta - Skank;Palpite - Vanessa Rangel;A Sua - Marisa Monte
+rock|hino|70|Metamorfose Ambulante - Raul Seixas;Maluco Beleza - Raul Seixas;Ovelha Negra - Rita Lee
+mpb|romantico|80|Eduardo e Mônica - Legião Urbana;Lança Perfume - Rita Lee;Sozinho - Peninha;Oceano - Djavan;Sina - Djavan;Chão de Giz - Zé Ramalho;Anunciação - Alceu Valença;Flor de Lis - Djavan;Codinome Beija-Flor - Cazuza;Tocando em Frente - Almir Sater
+mpb|festa|70|Não Quero Dinheiro - Tim Maia;Taj Mahal - Jorge Ben Jor;Mas Que Nada - Jorge Ben Jor;Sossego - Tim Maia
+mpb|romantico|70|Gostava Tanto de Você - Tim Maia;Azul da Cor do Mar - Tim Maia;Detalhes - Roberto Carlos;Como É Grande o Meu Amor por Você - Roberto Carlos;Como Nossos Pais - Elis Regina;Sonhos - Peninha;Emoções - Roberto Carlos
+pop|romantico|80|Whisky a Go Go - Roupa Nova;Dona - Roupa Nova;Como Eu Quero - Kid Abelha;Fixação - Kid Abelha;Lágrimas e Chuva - Kid Abelha;Volta Pra Mim - Roupa Nova
+pop|festa|10|Show das Poderosas - Anitta;Vai Malandra - Anitta;K.O. - Pabllo Vittar
+axe|festa|90|Milla - Netinho;O Canto da Cidade - Daniela Mercury;Ralando o Tchan - É o Tchan;Arerê - Ivete Sangalo;Baianidade Nagô - Banda Mel;Prefixo de Verão - Banda Mel;Dança do Bumbum - É o Tchan
+axe|festa|00|Festa - Ivete Sangalo;Sorte Grande - Ivete Sangalo;Dandalunda - Margareth Menezes
+forro|romantico|00|Xote dos Milagres - Falamansa;Xote da Alegria - Falamansa;Rindo à Toa - Falamansa
+forro|festa|90|Frevo Mulher - Elba Ramalho;Morango do Nordeste - Frank Aguiar
+internacional|hino|70|Bohemian Rhapsody - Queen;Hotel California - Eagles;Imagine - John Lennon
+internacional|festa|70|I Will Survive - Gloria Gaynor;Dancing Queen - ABBA;Sweet Caroline - Neil Diamond
+internacional|hino|80|Livin on a Prayer - Bon Jovi;Don't Stop Believin - Journey;Sweet Child O Mine - Guns N Roses;We Are the Champions - Queen;Another One Bites the Dust - Queen;With or Without You - U2;Every Breath You Take - The Police
+internacional|romantico|80|Total Eclipse of the Heart - Bonnie Tyler;Take On Me - a-ha;Careless Whisper - George Michael
+internacional|festa|80|Girls Just Want to Have Fun - Cyndi Lauper;Like a Virgin - Madonna;Billie Jean - Michael Jackson;Wake Me Up Before You Go-Go - Wham;Footloose - Kenny Loggins
+internacional|romantico|90|I Want It That Way - Backstreet Boys;My Heart Will Go On - Celine Dion;Wonderwall - Oasis;Torn - Natalie Imbruglia;Zombie - The Cranberries;Iris - Goo Goo Dolls;Bailamos - Enrique Iglesias
+internacional|festa|90|Wannabe - Spice Girls;Macarena - Los del Rio;Livin la Vida Loca - Ricky Martin
+internacional|romantico|10|Shallow - Lady Gaga;Someone Like You - Adele;Perfect - Ed Sheeran
+`;
 
 var idTV = new URLSearchParams(location.search).get('tv');
 function $(id) { return document.getElementById(id); }
@@ -111,17 +142,63 @@ function ler(k) { try { return localStorage.getItem(k); } catch (e) { return nul
 function gravar(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
 function normal(s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
-function climaDe(titulo) {
-  var t = normal(titulo);
-  for (var c in CLIMAS) {
-    for (var i = 0; i < CLIMAS[c].length; i++) {
-      var p = CLIMAS[c][i].split(' - ');
-      if (t.indexOf(normal(p[1])) >= 0 || t.indexOf(normal(p[0])) >= 0) return c;
-    }
-  }
-  return null;
+var MUSICAS = [];
+CATALOGO.trim().split('\n').forEach(function (linha) {
+  var c = linha.split('|');
+  c[3].split(';').forEach(function (m) {
+    var p = m.split(' - ');
+    MUSICAS.push({ nome: m, titulo: p[0], artista: p[1], genero: c[0], clima: c[1], epoca: c[2] });
+  });
+});
+
+function limpo(s) { return ' ' + normal(s).replace(/[^a-z0-9]+/g, ' ').trim() + ' '; }
+function tem(texto, trecho) { return limpo(texto).indexOf(limpo(trecho)) >= 0; }
+function jaFoi(m, titulos) {
+  return titulos.some(function (t) { return tem(t, m.titulo) && (tem(t, m.artista) || m.titulo.length >= 8); });
 }
-function sortear(lista) { return lista[Math.floor(Math.random() * lista.length)]; }
+/* Descobre gênero, clima e época pelo título do vídeo (ou pelo menos pelo artista). */
+function classificar(titulo) {
+  return MUSICAS.filter(function (m) { return jaFoi(m, [titulo]); })[0]
+    || MUSICAS.filter(function (m) { return tem(titulo, m.artista); })[0] || null;
+}
+/* Só "música · artista", sem karaokê, playback, versão etc. */
+function nomeCurto(m) {
+  var achada = MUSICAS.filter(function (x) { return jaFoi(x, [m.ref || m.titulo]); })[0];
+  if (achada) return achada.titulo + ' · ' + achada.artista;
+  var lixo = /(karaok[eéê]|play ?back|instrumental|vers[aã]o( (ac[uú]stica|original|karaok[eéê]))?|com (a )?letra|sem voz|ac[uú]stico|ao vivo|oficial|original|(meio )?tom (feminino|masculino|original|mais (alto|baixo)|abaixo|acima)|full ?hd|\bhd\b|\b4k\b)/gi;
+  var partes = m.titulo.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/\s+[-–—]\s+|\s*[|:•]\s*/)
+    .map(function (t) { return t.replace(lixo, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–—,.]+|[\s\-–—,.]+$/g, ''); })
+    .filter(Boolean);
+  return partes.slice(0, 2).join(' · ') || m.titulo;
+}
+function maisComum(lista, campo) {
+  var n = {}, melhor = null;
+  lista.forEach(function (m) { n[m[campo]] = (n[m[campo]] || 0) + 1; if (!melhor || n[m[campo]] >= n[melhor]) melhor = m[campo]; });
+  return melhor;
+}
+/* Mesmo clima e época das últimas músicas e da fila, sem repetir e variando o gênero. */
+function escolher(tocadas, fila, quantas) {
+  var titulos = tocadas.concat(fila.map(function (m) { return m.titulo; }));
+  var perfil = tocadas.slice(-3).concat(fila.map(function (m) { return m.titulo; })).map(classificar).filter(Boolean);
+  // sofrência e romântico contam como o mesmo clima; épocas vizinhas também valem
+  function grupo(c) { return c === 'sofrencia' ? 'romantico' : c; }
+  function ano(e) { var n = Number(e); return n < 30 ? 2000 + n : 1900 + n; }
+  var clima = maisComum(perfil.map(function (m) { return { g: grupo(m.clima) }; }), 'g') || 'festa';
+  var epoca = perfil.length ? perfil.reduce(function (t, m) { return t + ano(m.epoca); }, 0) / perfil.length : null;
+  var recentes = perfil.slice(-2).map(function (m) { return m.genero; });
+  var livres = MUSICAS.filter(function (m) { return !jaFoi(m, titulos); }).map(function (m) {
+    return { m: m, nota: (grupo(m.clima) === clima ? 6 : 0) - (epoca ? Math.abs(ano(m.epoca) - epoca) / 6 : 0) + Math.random() * 2 };
+  }).sort(function (a, b) { return b.nota - a.nota; }).map(function (x) { return x.m; });
+  var saida = [], usados = {}, mesmoGenero = 0;
+  livres.forEach(function (m) {
+    if (saida.length >= quantas) return;
+    if (recentes.indexOf(m.genero) >= 0) { if (quantas === 1 || mesmoGenero >= 2) return; mesmoGenero++; }
+    else if ((usados[m.genero] || 0) >= 2) return;
+    usados[m.genero] = (usados[m.genero] || 0) + 1;
+    saida.push(m);
+  });
+  return saida.length ? saida : livres.slice(0, quantas);
+}
 
 /* Cada busca pede 50 resultados (gasta a mesma cota que pedir 8) e fica guardada. */
 function buscaYT(q) {
@@ -159,11 +236,14 @@ function linhaMusica(titulo, quem, img, textoBotao, acao) {
 /* ============ TV ============ */
 function iniciarTV() {
   var fila = JSON.parse(ler('fila') || '[]');
+  var historico = JSON.parse(ler('historico') || '[]').filter(function (h) { return Date.now() - h.quando < 12 * 3600000; });
+  function titulosTocados() { return historico.map(function (h) { return h.titulo; }); }
+  var forcarQR = 0;
   var atual = null, ytPlayer = null, pronto = false, iniciado = false, buscando = false, conexoes = [], peer;
 
   var meuId = ler('idTV');
   if (!meuId) { meuId = 'karaoke-' + Math.random().toString(36).slice(2, 10); gravar('idTV', meuId); }
-  new QRCode($('qr'), { text: location.origin + location.pathname + '?tv=' + meuId, width: 82, height: 82 });
+  new QRCode($('qr'), { text: location.origin + location.pathname + '?tv=' + meuId, width: 110, height: 110 });
 
   function ligar() {
     peer = new Peer(meuId);
@@ -186,16 +266,21 @@ function iniciarTV() {
 
   function avisar() {
     gravar('fila', JSON.stringify(fila));
-    conexoes.forEach(function (c) { if (c.open) c.send({ tipo: 'estado', atual: atual, fila: fila }); });
-    var partes = [];
-    if (atual) partes.push('▶ ' + (atual.quem || 'Automática'));
-    if (fila.length) partes.push('A seguir: ' + fila.slice(0, 3).map(function (m) { return m.quem + ' (' + m.titulo.slice(0, 30) + ')'; }).join('  •  '));
-    $('tvFila').textContent = partes.join('   |   ') || 'Fila vazia';
+    conexoes.forEach(function (c) { if (c.open) c.send({ tipo: 'estado', atual: atual, fila: fila, tocadas: titulosTocados() }); });
+    var faixa = $('tvFila'); faixa.textContent = '';
+    function bloco(rotulo, texto) {
+      var d = document.createElement('div'), b = document.createElement('b'), t = document.createElement('span');
+      b.textContent = rotulo; t.textContent = texto; d.appendChild(b); d.appendChild(t); faixa.appendChild(d);
+    }
+    if (atual) bloco('▶ AGORA · ' + (atual.quem || 'Automática'), nomeCurto(atual));
+    fila.slice(0, 3).forEach(function (m, i) { bloco((i + 1) + 'º · ' + m.quem, nomeCurto(m)); });
+    if (!faixa.firstChild) bloco('KARAOKÊ', 'Fila vazia');
   }
 
   function tratar(msg) {
     if (msg.tipo === 'add') { fila.push(msg.musica); if (!atual) tocarProxima(); }
     else if (msg.tipo === 'pular') tocarProxima();
+    else if (msg.tipo === 'qr') forcarQR = Date.now() + 15000;
     else if (msg.tipo === 'remover') fila = fila.filter(function (m) { return m.uid !== msg.uid; });
     else if (msg.tipo === 'pausar' && pronto) {
       if (ytPlayer.getPlayerState() === 1) ytPlayer.pauseVideo(); else ytPlayer.playVideo();
@@ -205,6 +290,8 @@ function iniciarTV() {
 
   function tocar(m) {
     atual = m;
+    historico.push({ titulo: m.ref ? m.ref + ' | ' + m.titulo : m.titulo, id: m.id, quando: Date.now() });
+    gravar('historico', JSON.stringify(historico));
     if (pronto) ytPlayer.loadVideoById(m.id);
     avisar();
   }
@@ -212,14 +299,15 @@ function iniciarTV() {
   function tocarProxima() {
     if (fila.length) return tocar(fila.shift());
     if (!atual || buscando) return;
-    var clima = climaDe(atual.titulo) || 'Festa';
-    var anterior = atual.id;
+    var escolhida = escolher(titulosTocados(), fila, 1)[0];
+    var idsTocados = historico.map(function (h) { return h.id; });
     buscando = true;
-    buscaYT(sortear(CLIMAS[clima]) + ' karaokê').then(function (lista) {
+    buscaYT(escolhida.nome + ' karaokê').then(function (lista) {
       buscando = false;
       if (fila.length) return tocar(fila.shift());
-      var nova = lista.filter(function (m) { return m.id !== anterior; })[0];
-      if (nova) tocar(nova);
+      var novas = lista.filter(function (m) { return idsTocados.indexOf(m.id) < 0; });
+      var nova = novas.filter(function (m) { return normal(m.titulo).indexOf('karaok') >= 0; })[0] || novas[0];
+      if (nova) { nova.ref = escolhida.nome; tocar(nova); }
     }).catch(function () { buscando = false; });
   }
 
@@ -239,23 +327,44 @@ function iniciarTV() {
   tag.src = 'https://www.youtube.com/iframe_api';
   document.head.appendChild(tag);
 
+  function emTelaCheia() { return document.fullscreenElement || document.webkitFullscreenElement; }
   $('comecar').onclick = function () {
     var el = document.documentElement;
-    var cheia = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (cheia) cheia.call(el);
-    if (!iniciado && !atual && fila.length) tocarProxima();
-    else if (pronto && atual) ytPlayer.playVideo();
-    iniciado = true;
-    $('comecar').textContent = '⛶';
-    $('comecar').style.opacity = '.4';
+    if (emTelaCheia()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else {
+      var cheia = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (cheia) cheia.call(el);
+      if (!iniciado && !atual && fila.length) tocarProxima();
+      else if (pronto && atual) ytPlayer.playVideo();
+      iniciado = true;
+    }
+    this.blur();
   };
+  function rotulo() {
+    $('comecar').textContent = emTelaCheia() ? '⛶ Sair da tela cheia' : '⛶ Tela cheia';
+    forcarQR = Date.now() + 5000;
+  }
+  document.addEventListener('fullscreenchange', rotulo);
+  document.addEventListener('webkitfullscreenchange', rotulo);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); forcarQR = Date.now() + 15000; }
+  });
+  setInterval(function () {
+    var mostrar = !atual || !pronto || Date.now() < forcarQR;
+    if (!mostrar) {
+      var t = ytPlayer.getCurrentTime() || 0, d = ytPlayer.getDuration() || 0, e = ytPlayer.getPlayerState();
+      mostrar = t < 15 || (d > 0 && d - t < 15) || e === -1 || e === 5;
+    }
+    $('tvTop').classList.toggle('some', !mostrar);
+    $('comecar').classList.toggle('some', !mostrar);
+  }, 500);
   avisar();
 }
 
 /* ============ CELULAR ============ */
 function iniciarCelular() {
   var nome = ler('nome') || '', conn = null, peer = null, resultados = [], mostrados = 0;
-  var estado = { atual: null, fila: [] };
+  var estado = { atual: null, fila: [], tocadas: [] };
 
   function status(t, ok) { $('status').textContent = t; $('status').style.color = ok ? '#8f8' : '#fb6'; }
 
@@ -283,14 +392,14 @@ function iniciarCelular() {
   function desenharFila() {
     var r = $('resumo'); r.textContent = '';
     function linha(txt) { var d = document.createElement('div'); d.textContent = txt; r.appendChild(d); }
-    linha(estado.atual ? '▶ ' + (estado.atual.quem || 'Automática') + ': ' + estado.atual.titulo : 'Nada tocando');
-    estado.fila.slice(0, 3).forEach(function (m, i) { linha((i + 1) + '. ' + m.quem + ': ' + m.titulo); });
+    linha(estado.atual ? '▶ ' + (estado.atual.quem || 'Automática') + ': ' + nomeCurto(estado.atual) : 'Nada tocando');
+    estado.fila.slice(0, 3).forEach(function (m, i) { linha((i + 1) + '. ' + m.quem + ': ' + nomeCurto(m)); });
     var s = document.createElement('small'); s.textContent = 'Toque para ver a fila (' + estado.fila.length + ')'; r.appendChild(s);
 
     var f = $('filaCompleta'); f.textContent = '';
     if (!estado.fila.length) f.appendChild(linhaMusica('Fila vazia'));
     estado.fila.forEach(function (m, i) {
-      f.appendChild(linhaMusica((i + 1) + '. ' + m.titulo, m.quem, null, '✖', function () {
+      f.appendChild(linhaMusica((i + 1) + '. ' + nomeCurto(m), m.quem, null, '✖', function () {
         if (confirm('Tirar da fila a música de ' + m.quem + '?')) enviar({ tipo: 'remover', uid: m.uid });
       }));
     });
@@ -317,25 +426,21 @@ function iniciarCelular() {
     }).catch(function (e) { box.textContent = 'Não deu para buscar: ' + e.message; });
   }
 
-  function sugerir(clima) {
+  function sugerir() {
     var box = $('resultados'); box.textContent = '';
     $('btMais').classList.add('hidden');
-    var chips = document.createElement('div'); chips.className = 'chips';
-    Object.keys(CLIMAS).forEach(function (c) {
-      var b = document.createElement('button');
-      b.textContent = c; b.className = c === clima ? '' : 'cinza';
-      b.onclick = function () { sugerir(c); };
-      chips.appendChild(b);
-    });
-    box.appendChild(chips);
-    CLIMAS[clima].forEach(function (s) {
-      box.appendChild(linhaMusica(s, null, null, 'Ver', function () { buscar(s); }));
+    var outras = document.createElement('button');
+    outras.className = 'cinza'; outras.textContent = '🔄 Outras sugestões'; outras.onclick = sugerir;
+    box.appendChild(outras);
+    escolher(estado.tocadas || [], estado.fila, 10).forEach(function (m) {
+      box.appendChild(linhaMusica(m.nome, null, null, 'Ver', function () { buscar(m.nome); }));
     });
   }
 
   $('btBuscar').onclick = function () { var q = $('busca').value.trim(); if (q) buscar(q); };
   $('busca').onkeydown = function (e) { if (e.key === 'Enter') $('btBuscar').onclick(); };
-  $('btSugestoes').onclick = function () { sugerir((estado.atual && climaDe(estado.atual.titulo)) || 'Festa'); };
+  $('btSugestoes').onclick = sugerir;
+  $('btQR').onclick = function () { enviar({ tipo: 'qr' }); };
   $('btMais').onclick = mostrarMais;
   $('btPausar').onclick = function () { enviar({ tipo: 'pausar' }); };
   $('btPular').onclick = function () { if (confirm('Pular a música atual?')) enviar({ tipo: 'pular' }); };
@@ -356,4 +461,5 @@ else { $('tv').classList.remove('hidden'); iniciarTV(); }
 </script>
 </body>
 </html>
+
 
