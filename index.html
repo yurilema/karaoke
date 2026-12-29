@@ -48,6 +48,14 @@
   .item .q { display: block; color: #e91e63; font-size: 13px; margin-top: 3px; }
   .modal { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0,0,0,.85); padding: 16px; overflow-y: auto; }
   .caixa { max-width: 560px; margin: 0 auto; background: #1c1c1c; border-radius: 12px; padding: 14px; }
+  /* votação */
+  #placar { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 20; background: rgba(0,0,0,.93); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+  #placar h1 { font-size: 52px; margin: 8px 0; }
+  #placar h2 { font-size: 30px; margin: 8px 0; color: #ff4f8b; }
+  #placar p { font-size: 26px; margin: 6px 0; color: #ddd; }
+  #placar .nota { font-size: 130px; font-weight: bold; color: #ffd54f; }
+  .estrelas { display: flex; justify-content: space-between; margin: 14px 0; }
+  .estrelas button { flex: 1; margin: 0 3px; padding: 14px 0; font-size: 20px; }
 </style>
 </head>
 <body>
@@ -62,6 +70,7 @@
   </div>
   <button id="comecar">⛶ Tela cheia</button>
   <div id="playerBox"><div id="player"></div></div>
+  <div id="placar" class="hidden"></div>
   <div id="tvFila">Fila vazia</div>
 </div>
 
@@ -78,6 +87,10 @@
     <button class="cinza" id="btPular">⏭ Pular</button>
     <button class="cinza" id="btQR">📺 QR</button>
   </div>
+  <div class="linha acoes">
+    <button class="cinza" id="btVotar">✅ Terminei, votem!</button>
+    <button class="cinza" id="btRank">🏆 Ranking</button>
+  </div>
   <div id="resultados"></div>
   <button class="cinza hidden" id="btMais">Mostrar mais</button>
 </div>
@@ -89,6 +102,23 @@
       <input id="nome" maxlength="20" placeholder="Seu nome">
       <button id="btNome">Entrar</button>
     </div>
+  </div>
+</div>
+
+<div id="modalVoto" class="modal hidden">
+  <div class="caixa">
+    <h3 id="votoTitulo"></h3>
+    <p id="votoMusica"></p>
+    <div class="estrelas" id="estrelas"></div>
+    <button class="cinza" id="btNaoVotar">Agora não</button>
+  </div>
+</div>
+
+<div id="modalRank" class="modal hidden">
+  <div class="caixa">
+    <button class="cinza" id="btFecharRank">Fechar</button>
+    <div id="rankLista"></div>
+    <button id="btPremios">🏆 Mostrar premiação na TV</button>
   </div>
 </div>
 
@@ -172,6 +202,33 @@ function nomeCurto(m) {
     .filter(Boolean);
   return partes.slice(0, 2).join(' · ') || m.titulo;
 }
+function nota1(n) { return n.toFixed(1).replace('.', ','); }
+function ranking(notas) {
+  var p = {};
+  notas.forEach(function (n) {
+    var k = n.quem.trim().toLowerCase();
+    if (!p[k]) p[k] = { quem: n.quem, soma: 0, vezes: 0 };
+    p[k].soma += n.nota; p[k].vezes++;
+  });
+  return Object.keys(p).map(function (k) { p[k].media = p[k].soma / p[k].vezes; return p[k]; })
+    .sort(function (a, b) { return b.media - a.media || b.vezes - a.vezes; });
+}
+function premios(notas, cantadas) {
+  var lista = [], r = ranking(notas);
+  if (r[0]) lista.push('🏆 Campeão da noite: ' + r[0].quem + ' (' + nota1(r[0].media) + ')');
+  var melhor = notas.slice().sort(function (a, b) { return b.nota - a.nota; })[0];
+  if (melhor) lista.push('👏 Melhor apresentação: ' + melhor.quem + ', ' + melhor.musica + ' (' + nota1(melhor.nota) + ')');
+  function quemMais(filtro) {
+    var n = {}, top = null;
+    cantadas.filter(filtro).forEach(function (h) { n[h.quem] = (n[h.quem] || 0) + 1; if (!top || n[h.quem] > n[top]) top = h.quem; });
+    return top;
+  }
+  var mais = quemMais(function (h) { return h.quem; });
+  if (mais) lista.push('🎤 Dono do microfone: ' + mais);
+  var sofre = quemMais(function (h) { return h.quem && h.clima === 'sofrencia'; });
+  if (sofre) lista.push('💔 Rei ou rainha da sofrência: ' + sofre);
+  return lista;
+}
 function maisComum(lista, campo) {
   var n = {}, melhor = null;
   lista.forEach(function (m) { n[m[campo]] = (n[m[campo]] || 0) + 1; if (!melhor || n[m[campo]] >= n[melhor]) melhor = m[campo]; });
@@ -239,7 +296,67 @@ function iniciarTV() {
   var fila = JSON.parse(ler('fila') || '[]');
   var historico = JSON.parse(ler('historico') || '[]').filter(function (h) { return Date.now() - h.quando < 12 * 3600000; });
   function titulosTocados() { return historico.map(function (h) { return h.titulo; }); }
-  var forcarQR = 0;
+  var forcarQR = 0, votacao = null, rodada = Date.now(), tempoPlacar = null;
+  var notas = JSON.parse(ler('notas') || '[]').filter(function (n) { return Date.now() - n.quando < 12 * 3600000; });
+
+  function placar(linhas) {
+    var box = $('placar'); box.textContent = '';
+    linhas.forEach(function (l) {
+      var e = document.createElement(l[0] === 'nota' ? 'div' : l[0]);
+      if (l[0] === 'nota') e.className = 'nota';
+      e.textContent = l[1]; box.appendChild(e);
+    });
+    box.classList.toggle('hidden', !linhas.length);
+  }
+  function cancelarVotacao() {
+    clearInterval(tempoPlacar); clearTimeout(tempoPlacar);
+    votacao = null; placar([]);
+  }
+  function podemVotar() {
+    var cantor = votacao.quem.trim().toLowerCase();
+    return conexoes.filter(function (c) { return c.open && c.nome && c.nome.trim().toLowerCase() !== cantor; }).length;
+  }
+  function desenharVotacao() {
+    placar([['p', 'Dê a sua nota no celular'], ['h1', votacao.quem], ['h2', votacao.musica],
+      ['p', Object.keys(votacao.votos).length + ' voto(s)  •  ' + votacao.resta + ' s']]);
+  }
+  function abrirVotacao() {
+    votacao = { rodada: ++rodada, quem: atual.quem, musica: nomeCurto(atual), votos: {}, resta: 20 };
+    desenharVotacao();
+    tempoPlacar = setInterval(function () {
+      votacao.resta--;
+      if (votacao.resta <= 0) fecharVotacao(); else desenharVotacao();
+    }, 1000);
+    avisar();
+  }
+  function fecharVotacao() {
+    var v = votacao, valores = Object.keys(v.votos).map(function (k) { return v.votos[k]; });
+    clearInterval(tempoPlacar);
+    v.fechada = true;
+    var linhas = [['h1', v.quem], ['p', 'Ninguém votou desta vez']];
+    if (valores.length) {
+      var nota = valores.reduce(function (a, b) { return a + b; }, 0) / valores.length * 2;
+      notas.push({ quem: v.quem, musica: v.musica, nota: nota, quando: Date.now() });
+      gravar('notas', JSON.stringify(notas));
+      linhas = [['h1', v.quem], ['nota', nota1(nota)], ['h2', 'Ranking da noite']];
+      ranking(notas).slice(0, 3).forEach(function (r, i) { linhas.push(['p', (i + 1) + 'º  ' + r.quem + '  ' + nota1(r.media)]); });
+    }
+    placar(linhas);
+    avisar();
+    tempoPlacar = setTimeout(function () { cancelarVotacao(); tocarProxima(); }, 7000);
+  }
+  function terminou() {
+    if (votacao) return;
+    if (atual && atual.quem) abrirVotacao(); else tocarProxima();
+  }
+  function mostrarPremios() {
+    if (votacao) return;
+    var p = premios(notas, historico);
+    clearTimeout(tempoPlacar);
+    placar([['h1', 'Premiação da noite']].concat(p.length ? p.map(function (t) { return ['p', t]; }) : [['p', 'Ainda não há notas']]));
+    if (pronto) ytPlayer.pauseVideo();
+    tempoPlacar = setTimeout(function () { placar([]); if (pronto && atual) ytPlayer.playVideo(); }, 20000);
+  }
   var atual = null, ytPlayer = null, pronto = false, iniciado = false, buscando = false, conexoes = [], peer;
 
   var meuId = ler('idTV');
@@ -252,7 +369,7 @@ function iniciarTV() {
     peer.on('connection', function (c) {
       conexoes.push(c);
       c.on('open', function () { $('tvStatus').textContent = 'Celular conectado!'; avisar(); });
-      c.on('data', tratar);
+      c.on('data', function (msg) { if (msg.tipo === 'ola') c.nome = msg.nome; tratar(msg); });
       c.on('close', function () { conexoes = conexoes.filter(function (x) { return x !== c; }); });
     });
     peer.on('disconnected', function () {
@@ -267,7 +384,8 @@ function iniciarTV() {
 
   function avisar() {
     gravar('fila', JSON.stringify(fila));
-    conexoes.forEach(function (c) { if (c.open) c.send({ tipo: 'estado', atual: atual, fila: fila, tocadas: titulosTocados() }); });
+    conexoes.forEach(function (c) { if (c.open) c.send({ tipo: 'estado', atual: atual, fila: fila, tocadas: titulosTocados(), ranking: ranking(notas), premios: premios(notas, historico),
+      votacao: votacao && !votacao.fechada ? { rodada: votacao.rodada, quem: votacao.quem, musica: votacao.musica } : null }); });
     var faixa = $('tvFila'); faixa.textContent = '';
     function bloco(rotulo, texto) {
       var d = document.createElement('div'), b = document.createElement('b'), t = document.createElement('span');
@@ -281,10 +399,19 @@ function iniciarTV() {
 
   function tratar(msg) {
     if (msg.tipo === 'add') { fila.push(msg.musica); if (!atual) tocarProxima(); }
-    else if (msg.tipo === 'pular') tocarProxima();
+    else if (msg.tipo === 'pular') { cancelarVotacao(); tocarProxima(); }
+    else if (msg.tipo === 'votar') { if (atual && atual.quem && !votacao) { if (pronto) ytPlayer.pauseVideo(); abrirVotacao(); } }
+    else if (msg.tipo === 'premios') mostrarPremios();
+    else if (msg.tipo === 'voto') {
+      if (votacao && !votacao.fechada && msg.rodada === votacao.rodada && msg.estrelas >= 1 && msg.estrelas <= 5) {
+        votacao.votos[msg.eleitor] = msg.estrelas;
+        desenharVotacao();
+        if (podemVotar() && Object.keys(votacao.votos).length >= podemVotar()) fecharVotacao();
+      }
+    }
     else if (msg.tipo === 'qr') forcarQR = Date.now() + 15000;
     else if (msg.tipo === 'remover') fila = fila.filter(function (m) { return m.uid !== msg.uid; });
-    else if (msg.tipo === 'pausar' && pronto) {
+    else if (msg.tipo === 'pausar' && pronto && !votacao) {
       if (ytPlayer.getPlayerState() === 1) ytPlayer.pauseVideo(); else ytPlayer.playVideo();
     }
     avisar();
@@ -292,7 +419,7 @@ function iniciarTV() {
 
   function tocar(m) {
     atual = m;
-    historico.push({ titulo: m.ref ? m.ref + ' | ' + m.titulo : m.titulo, id: m.id, quando: Date.now() });
+    historico.push({ titulo: m.ref ? m.ref + ' | ' + m.titulo : m.titulo, id: m.id, quem: m.quem || '', clima: (classificar(m.titulo) || {}).clima, quando: Date.now() });
     gravar('historico', JSON.stringify(historico));
     if (pronto) ytPlayer.loadVideoById(m.id);
     avisar();
@@ -319,7 +446,7 @@ function iniciarTV() {
       playerVars: { autoplay: 1, rel: 0, fs: 0 },
       events: {
         onReady: function () { pronto = true; if (atual) ytPlayer.loadVideoById(atual.id); },
-        onStateChange: function (e) { if (e.data === 0) tocarProxima(); },
+        onStateChange: function (e) { if (e.data === 0) terminou(); },
         onError: function () { setTimeout(tocarProxima, 2000); }
       }
     });
@@ -367,6 +494,33 @@ function iniciarTV() {
 function iniciarCelular() {
   var nome = ler('nome') || '', conn = null, peer = null, resultados = [], mostrados = 0;
   var estado = { atual: null, fila: [], tocadas: [] };
+  var eleitor = ler('eleitor') || Math.random().toString(36).slice(2); gravar('eleitor', eleitor);
+  var rodadaVista = 0;
+  function cuidarVoto() {
+    var v = estado.votacao;
+    if (!v) { $('modalVoto').classList.add('hidden'); return; }
+    if (v.rodada === rodadaVista || !nome || v.quem.trim().toLowerCase() === nome.trim().toLowerCase()) return;
+    rodadaVista = v.rodada;
+    $('votoTitulo').textContent = 'Que nota para ' + v.quem + '?';
+    $('votoMusica').textContent = v.musica;
+    var box = $('estrelas'); box.textContent = '';
+    [1, 2, 3, 4, 5].forEach(function (n) {
+      var b = document.createElement('button'); b.textContent = n + '★';
+      b.onclick = function () {
+        if (enviar({ tipo: 'voto', rodada: v.rodada, estrelas: n, eleitor: eleitor })) $('modalVoto').classList.add('hidden');
+      };
+      box.appendChild(b);
+    });
+    $('modalVoto').classList.remove('hidden');
+  }
+  function desenharRanking() {
+    var box = $('rankLista'); box.textContent = '';
+    function linha(t, tag) { var e = document.createElement(tag || 'p'); e.textContent = t; box.appendChild(e); }
+    linha('Ranking da noite', 'h3');
+    if (!(estado.ranking || []).length) linha('Ainda não há notas.');
+    (estado.ranking || []).forEach(function (r, i) { linha((i + 1) + 'º ' + r.quem + ': ' + nota1(r.media) + ' (' + r.vezes + ' música(s))'); });
+    if ((estado.premios || []).length) { linha('Prêmios até agora', 'h3'); estado.premios.forEach(function (t) { linha(t); }); }
+  }
 
   function status(t, ok) { $('status').textContent = t; $('status').style.color = ok ? '#8f8' : '#fb6'; }
 
@@ -376,8 +530,8 @@ function iniciarCelular() {
     peer = new Peer();
     peer.on('open', function () {
       conn = peer.connect(idTV, { reliable: true });
-      conn.on('open', function () { status((nome ? nome + ', você está ' : 'Você está ') + 'conectado à TV ✔', true); });
-      conn.on('data', function (msg) { if (msg.tipo === 'estado') { estado = msg; desenharFila(); } });
+      conn.on('open', function () { if (nome) conn.send({ tipo: 'ola', nome: nome }); status((nome ? nome + ', você está ' : 'Você está ') + 'conectado à TV ✔', true); });
+      conn.on('data', function (msg) { if (msg.tipo === 'estado') { estado = msg; desenharFila(); desenharRanking(); cuidarVoto(); } });
       conn.on('close', function () { status('Conexão caiu. Reconectando...'); });
     });
     peer.on('error', function () { status('Sem conexão. Tentando de novo...'); });
@@ -439,6 +593,11 @@ function iniciarCelular() {
     });
   }
 
+  $('btVotar').onclick = function () { if (confirm('Encerrar a música e abrir a votação?')) enviar({ tipo: 'votar' }); };
+  $('btRank').onclick = function () { desenharRanking(); $('modalRank').classList.remove('hidden'); };
+  $('btFecharRank').onclick = function () { $('modalRank').classList.add('hidden'); };
+  $('btPremios').onclick = function () { enviar({ tipo: 'premios' }); };
+  $('btNaoVotar').onclick = function () { $('modalVoto').classList.add('hidden'); };
   $('btBuscar').onclick = function () { var q = $('busca').value.trim(); if (q) buscar(q); };
   $('busca').onkeydown = function (e) { if (e.key === 'Enter') $('btBuscar').onclick(); };
   $('btSugestoes').onclick = sugerir;
@@ -452,7 +611,7 @@ function iniciarCelular() {
     var n = $('nome').value.trim();
     if (!n) return;
     nome = n; gravar('nome', n); $('modalNome').classList.add('hidden');
-    if (conn && conn.open) status(n + ', você está conectado à TV ✔', true);
+    if (conn && conn.open) { conn.send({ tipo: 'ola', nome: n }); status(n + ', você está conectado à TV ✔', true); }
   };
   if (!nome) $('modalNome').classList.remove('hidden');
   desenharFila();
