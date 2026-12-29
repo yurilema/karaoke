@@ -90,6 +90,7 @@
   <div class="linha acoes">
     <button class="cinza" id="btVotar">✅ Terminei, votem!</button>
     <button class="cinza" id="btRank">🏆 Ranking</button>
+    <button class="cinza" id="btScore">⭐ Votação</button>
   </div>
   <div id="resultados"></div>
   <button class="cinza hidden" id="btMais">Mostrar mais</button>
@@ -202,7 +203,24 @@ function nomeCurto(m) {
     .filter(Boolean);
   return partes.slice(0, 2).join(' · ') || m.titulo;
 }
-function nota1(n) { return n.toFixed(1).replace('.', ','); }
+function nota1(n) { return n.toFixed(1).replace('.', ',') + '★'; }
+// Mensagens de zoeira por faixa de nota. Pode acrescentar as suas entre aspas.
+var ZOEIRAS = [
+  { ate: 2, frases: ['Nota dó. Muito dó.', 'Os vizinhos já chamaram a polícia.', 'O cachorro pediu pra sair da sala.', 'Tente novamente. Ou melhor, não tente.', 'Continue assim que você vai passar fome.', 'O microfone pediu demissão.', 'Foi corajoso. Só corajoso.', 'A música era outra, né?', 'Até o chuveiro te expulsaria.', 'Devolva o microfone devagar e ninguém se machuca.'] },
+  { ate: 3, frases: ['Já dá pra cantar no banheiro. Com a porta fechada.', 'Faltou afinação, sobrou confiança.', 'Sua mãe ia gostar. Só ela.', 'Bebe mais uma e tenta de novo.', 'O playback fez o que pôde.', 'Quase uma música.', 'Talento escondido. Muito bem escondido.', 'Dá pra ganhar uns trocados pra parar.'] },
+  { ate: 4, frases: ['Olha, você está bem! Não ótimo, bem.', 'Dá pra comprar um Celta com a música.', 'Churrasco de família você já segura.', 'Se o couvert for barato, passa.', 'Cantou igual ao original. Só que diferente.', 'O bar da esquina te contrata. Às terças.', 'Metade da sala gostou. A outra foi buscar cerveja.', 'Promissor. Há muitos anos.'] },
+  { ate: 4.7, frases: ['Opa! Temos um artista na casa.', 'Já pode cobrar couvert.', 'Alguém chama o empresário.', 'Cantou bonito, hein? Até arrepiou.', 'Está a um chapéu de ser dupla sertaneja.', 'O vizinho pediu bis.', 'Desse jeito o Celta vira um Corolla.', 'Pode deixar o emprego. Mas só na sexta.'] },
+  { ate: 6, frases: ['Putz, é profissional! Já dá pra tocar em velório.', 'Devolve o microfone, o dono é você.', 'Até o defunto levantava pra aplaudir.', 'Rodeio de Barretos, aí vou eu!', 'Contrata antes que fique caro.', 'Isso foi ao vivo ou era playback?', 'Lota estádio. Pelo menos o da pelada.', 'Chorei. E nem era música triste.'] }
+];
+var ultimas = [];
+function sortear(lista) { return lista[Math.floor(Math.random() * lista.length)]; }
+function zoeira(nota) {
+  var faixa = ZOEIRAS.filter(function (f) { return nota < f.ate; })[0];
+  var livres = faixa.frases.filter(function (t) { return ultimas.indexOf(t) < 0; });
+  var frase = sortear(livres.length ? livres : faixa.frases);
+  ultimas = ultimas.concat(frase).slice(-20);
+  return frase;
+}
 function ranking(notas) {
   var p = {};
   notas.forEach(function (n) {
@@ -297,7 +315,7 @@ function iniciarTV() {
   var historico = JSON.parse(ler('historico') || '[]').filter(function (h) { return Date.now() - h.quando < 12 * 3600000; });
   function titulosTocados() { return historico.map(function (h) { return h.titulo; }); }
   var forcarQR = 0, votacao = null, rodada = Date.now(), tempoPlacar = null;
-  var notas = JSON.parse(ler('notas') || '[]').filter(function (n) { return Date.now() - n.quando < 12 * 3600000; });
+  var notas = JSON.parse(ler('notas5') || '[]').filter(function (n) { return Date.now() - n.quando < 12 * 3600000; });
 
   function placar(linhas) {
     var box = $('placar'); box.textContent = '';
@@ -312,16 +330,16 @@ function iniciarTV() {
     clearInterval(tempoPlacar); clearTimeout(tempoPlacar);
     votacao = null; placar([]);
   }
-  function podemVotar() {
-    var cantor = votacao.quem.trim().toLowerCase();
-    return conexoes.filter(function (c) { return c.open && c.nome && c.nome.trim().toLowerCase() !== cantor; }).length;
+  function podemVotar(quem) {
+    var cantor = quem.trim().toLowerCase();
+    return conexoes.filter(function (c) { return c.open && c.quer && c.nome && c.nome.trim().toLowerCase() !== cantor; }).length;
   }
   function desenharVotacao() {
     placar([['p', 'Dê a sua nota no celular'], ['h1', votacao.quem], ['h2', votacao.musica],
       ['p', Object.keys(votacao.votos).length + ' voto(s)  •  ' + votacao.resta + ' s']]);
   }
   function abrirVotacao() {
-    votacao = { rodada: ++rodada, quem: atual.quem, musica: nomeCurto(atual), votos: {}, resta: 20 };
+    votacao = { rodada: ++rodada, quem: atual.quem, musica: nomeCurto(atual), votos: {}, resta: 10 };
     desenharVotacao();
     tempoPlacar = setInterval(function () {
       votacao.resta--;
@@ -335,19 +353,19 @@ function iniciarTV() {
     v.fechada = true;
     var linhas = [['h1', v.quem], ['p', 'Ninguém votou desta vez']];
     if (valores.length) {
-      var nota = valores.reduce(function (a, b) { return a + b; }, 0) / valores.length * 2;
+      var nota = valores.reduce(function (a, b) { return a + b; }, 0) / valores.length;
       notas.push({ quem: v.quem, musica: v.musica, nota: nota, quando: Date.now() });
-      gravar('notas', JSON.stringify(notas));
-      linhas = [['h1', v.quem], ['nota', nota1(nota)], ['h2', 'Ranking da noite']];
+      gravar('notas5', JSON.stringify(notas));
+      linhas = [['h1', v.quem], ['nota', nota1(nota)], ['h2', zoeira(nota)], ['p', 'Ranking da noite']];
       ranking(notas).slice(0, 3).forEach(function (r, i) { linhas.push(['p', (i + 1) + 'º  ' + r.quem + '  ' + nota1(r.media)]); });
     }
     placar(linhas);
     avisar();
-    tempoPlacar = setTimeout(function () { cancelarVotacao(); tocarProxima(); }, 7000);
+    tempoPlacar = setTimeout(function () { cancelarVotacao(); tocarProxima(); }, 9000);
   }
   function terminou() {
     if (votacao) return;
-    if (atual && atual.quem) abrirVotacao(); else tocarProxima();
+    if (atual && atual.quem && podemVotar(atual.quem)) abrirVotacao(); else tocarProxima();
   }
   function mostrarPremios() {
     if (votacao) return;
@@ -369,7 +387,7 @@ function iniciarTV() {
     peer.on('connection', function (c) {
       conexoes.push(c);
       c.on('open', function () { $('tvStatus').textContent = 'Celular conectado!'; avisar(); });
-      c.on('data', function (msg) { if (msg.tipo === 'ola') c.nome = msg.nome; tratar(msg); });
+      c.on('data', function (msg) { if (msg.tipo === 'ola') { c.nome = msg.nome; c.quer = msg.quer !== false; } tratar(msg); });
       c.on('close', function () { conexoes = conexoes.filter(function (x) { return x !== c; }); });
     });
     peer.on('disconnected', function () {
@@ -400,13 +418,13 @@ function iniciarTV() {
   function tratar(msg) {
     if (msg.tipo === 'add') { fila.push(msg.musica); if (!atual) tocarProxima(); }
     else if (msg.tipo === 'pular') { cancelarVotacao(); tocarProxima(); }
-    else if (msg.tipo === 'votar') { if (atual && atual.quem && !votacao) { if (pronto) ytPlayer.pauseVideo(); abrirVotacao(); } }
+    else if (msg.tipo === 'votar') { if (atual && atual.quem && !votacao && podemVotar(atual.quem)) { if (pronto) ytPlayer.pauseVideo(); abrirVotacao(); } }
     else if (msg.tipo === 'premios') mostrarPremios();
     else if (msg.tipo === 'voto') {
       if (votacao && !votacao.fechada && msg.rodada === votacao.rodada && msg.estrelas >= 1 && msg.estrelas <= 5) {
         votacao.votos[msg.eleitor] = msg.estrelas;
         desenharVotacao();
-        if (podemVotar() && Object.keys(votacao.votos).length >= podemVotar()) fecharVotacao();
+        if (Object.keys(votacao.votos).length >= podemVotar(votacao.quem)) fecharVotacao();
       }
     }
     else if (msg.tipo === 'qr') forcarQR = Date.now() + 15000;
@@ -456,25 +474,16 @@ function iniciarTV() {
   tag.src = 'https://www.youtube.com/iframe_api';
   document.head.appendChild(tag);
 
-  function emTelaCheia() { return document.fullscreenElement || document.webkitFullscreenElement; }
   $('comecar').onclick = function () {
     var el = document.documentElement;
-    if (emTelaCheia()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    else {
-      var cheia = el.requestFullscreen || el.webkitRequestFullscreen;
-      if (cheia) cheia.call(el);
-      if (!iniciado && !atual && fila.length) tocarProxima();
-      else if (pronto && atual) ytPlayer.playVideo();
-      iniciado = true;
-    }
-    this.blur();
-  };
-  function rotulo() {
-    $('comecar').textContent = emTelaCheia() ? '⛶ Sair da tela cheia' : '⛶ Tela cheia';
+    var cheia = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (cheia) cheia.call(el);
+    if (!iniciado && !atual && fila.length) tocarProxima();
+    else if (pronto && atual) ytPlayer.playVideo();
+    iniciado = true;
+    this.classList.add('hidden');
     forcarQR = Date.now() + 5000;
-  }
-  document.addEventListener('fullscreenchange', rotulo);
-  document.addEventListener('webkitfullscreenchange', rotulo);
+  };
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); forcarQR = Date.now() + 15000; }
   });
@@ -485,7 +494,6 @@ function iniciarTV() {
       mostrar = t < 15 || (d > 0 && d - t < 15) || e === -1 || e === 5;
     }
     $('tvTop').classList.toggle('some', !mostrar);
-    $('comecar').classList.toggle('some', !mostrar);
   }, 500);
   avisar();
 }
@@ -495,10 +503,11 @@ function iniciarCelular() {
   var nome = ler('nome') || '', conn = null, peer = null, resultados = [], mostrados = 0;
   var estado = { atual: null, fila: [], tocadas: [] };
   var eleitor = ler('eleitor') || Math.random().toString(36).slice(2); gravar('eleitor', eleitor);
-  var rodadaVista = 0;
+  var rodadaVista = 0, querVotar = ler('querVotar') !== 'nao';
+  function apresentar() { if (conn && conn.open && nome) conn.send({ tipo: 'ola', nome: nome, quer: querVotar }); }
   function cuidarVoto() {
     var v = estado.votacao;
-    if (!v) { $('modalVoto').classList.add('hidden'); return; }
+    if (!v || !querVotar) { $('modalVoto').classList.add('hidden'); return; }
     if (v.rodada === rodadaVista || !nome || v.quem.trim().toLowerCase() === nome.trim().toLowerCase()) return;
     rodadaVista = v.rodada;
     $('votoTitulo').textContent = 'Que nota para ' + v.quem + '?';
@@ -513,6 +522,7 @@ function iniciarCelular() {
     });
     $('modalVoto').classList.remove('hidden');
   }
+  function desenharScore() { $('btScore').textContent = querVotar ? '⭐ Eu voto: sim' : '🚫 Eu voto: não'; }
   function desenharRanking() {
     var box = $('rankLista'); box.textContent = '';
     function linha(t, tag) { var e = document.createElement(tag || 'p'); e.textContent = t; box.appendChild(e); }
@@ -530,7 +540,7 @@ function iniciarCelular() {
     peer = new Peer();
     peer.on('open', function () {
       conn = peer.connect(idTV, { reliable: true });
-      conn.on('open', function () { if (nome) conn.send({ tipo: 'ola', nome: nome }); status((nome ? nome + ', você está ' : 'Você está ') + 'conectado à TV ✔', true); });
+      conn.on('open', function () { apresentar(); status((nome ? nome + ', você está ' : 'Você está ') + 'conectado à TV ✔', true); });
       conn.on('data', function (msg) { if (msg.tipo === 'estado') { estado = msg; desenharFila(); desenharRanking(); cuidarVoto(); } });
       conn.on('close', function () { status('Conexão caiu. Reconectando...'); });
     });
@@ -594,6 +604,11 @@ function iniciarCelular() {
   }
 
   $('btVotar').onclick = function () { if (confirm('Encerrar a música e abrir a votação?')) enviar({ tipo: 'votar' }); };
+  $('btScore').onclick = function () {
+    querVotar = !querVotar; gravar('querVotar', querVotar ? 'sim' : 'nao');
+    apresentar(); desenharScore(); cuidarVoto();
+  };
+  desenharScore();
   $('btRank').onclick = function () { desenharRanking(); $('modalRank').classList.remove('hidden'); };
   $('btFecharRank').onclick = function () { $('modalRank').classList.add('hidden'); };
   $('btPremios').onclick = function () { enviar({ tipo: 'premios' }); };
@@ -611,7 +626,7 @@ function iniciarCelular() {
     var n = $('nome').value.trim();
     if (!n) return;
     nome = n; gravar('nome', n); $('modalNome').classList.add('hidden');
-    if (conn && conn.open) { conn.send({ tipo: 'ola', nome: n }); status(n + ', você está conectado à TV ✔', true); }
+    if (conn && conn.open) { apresentar(); status(n + ', você está conectado à TV ✔', true); }
   };
   if (!nome) $('modalNome').classList.remove('hidden');
   desenharFila();
