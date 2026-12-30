@@ -77,6 +77,7 @@
 <div id="cel" class="hidden">
   <div id="status">Conectando à TV...</div>
   <div id="resumo"></div>
+  <button id="btModo" style="width:100%;margin-bottom:8px"></button>
   <div class="linha">
     <input id="busca" placeholder="Música ou artista">
     <button id="btBuscar">Buscar</button>
@@ -197,7 +198,7 @@ function classificar(titulo) {
 function nomeCurto(m) {
   var achada = MUSICAS.filter(function (x) { return jaFoi(x, [m.ref || m.titulo]); })[0];
   if (achada) return achada.titulo + ' · ' + achada.artista;
-  var lixo = /(karaok[eéê]|play ?back|instrumental|vers[aã]o( (ac[uú]stica|original|karaok[eéê]))?|com (a )?letra|sem voz|ac[uú]stico|ao vivo|oficial|original|(meio )?tom (feminino|masculino|original|mais (alto|baixo)|abaixo|acima)|full ?hd|\bhd\b|\b4k\b)/gi;
+  var lixo = /(official( music)? (video|audio)|(v[ií]deo|[aá]udio|clipe) oficial|\bclipe\b|karaok[eéê]|play ?back|instrumental|vers[aã]o( (ac[uú]stica|original|karaok[eéê]))?|com (a )?letra|sem voz|ac[uú]stico|ao vivo|oficial|original|(meio )?tom (feminino|masculino|original|mais (alto|baixo)|abaixo|acima)|full ?hd|\bhd\b|\b4k\b)/gi;
   var partes = m.titulo.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/\s+[-–—]\s+|\s*[|:•]\s*/)
     .map(function (t) { return t.replace(lixo, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–—,.]+|[\s\-–—,.]+$/g, ''); })
     .filter(Boolean);
@@ -410,7 +411,7 @@ function iniciarTV() {
       b.textContent = rotulo; t.textContent = texto; d.appendChild(b); d.appendChild(t); faixa.appendChild(d);
     }
     if (atual) bloco('▶ AGORA · ' + (atual.quem || 'Automática'), nomeCurto(atual));
-    fila.slice(0, 3).forEach(function (m, i) { bloco((i + 1) + 'º · ' + m.quem, nomeCurto(m)); });
+    fila.slice(0, 3).forEach(function (m, i) { bloco((i + 1) + 'º · ' + m.quem + (m.modo === 'musica' ? ' 🎵' : ''), nomeCurto(m)); });
     if (fila.length > 3) bloco('NA FILA', '+' + (fila.length - 3));
     if (!faixa.firstChild) bloco('KARAOKÊ', 'Fila vazia');
   }
@@ -448,13 +449,14 @@ function iniciarTV() {
     if (!atual || buscando) return;
     var escolhida = escolher(titulosTocados(), fila, 1)[0];
     var idsTocados = historico.map(function (h) { return h.id; });
+    var musical = atual.modo === 'musica';
     buscando = true;
-    buscaYT(escolhida.nome + ' karaokê').then(function (lista) {
+    buscaYT(musical ? escolhida.nome : escolhida.nome + ' karaokê').then(function (lista) {
       buscando = false;
       if (fila.length) return tocar(fila.shift());
       var novas = lista.filter(function (m) { return idsTocados.indexOf(m.id) < 0; });
-      var nova = novas.filter(function (m) { return normal(m.titulo).indexOf('karaok') >= 0; })[0] || novas[0];
-      if (nova) { nova.ref = escolhida.nome; tocar(nova); }
+      var nova = novas.filter(function (m) { return (normal(m.titulo).indexOf('karaok') >= 0) !== musical; })[0] || novas[0];
+      if (nova) { nova.modo = atual.modo; nova.ref = escolhida.nome; tocar(nova); }
     }).catch(function () { buscando = false; });
   }
 
@@ -502,6 +504,7 @@ function iniciarTV() {
 function iniciarCelular() {
   var nome = ler('nome') || '', conn = null, peer = null, resultados = [], mostrados = 0;
   var estado = { atual: null, fila: [], tocadas: [] };
+  var modo = ler('modo') === 'musica' ? 'musica' : 'karaoke', ultimaBusca = '';
   var eleitor = ler('eleitor') || Math.random().toString(36).slice(2); gravar('eleitor', eleitor);
   var rodadaVista = 0, querVotar = ler('querVotar') !== 'nao';
   function apresentar() { if (conn && conn.open && nome) conn.send({ tipo: 'ola', nome: nome, quer: querVotar }); }
@@ -559,7 +562,7 @@ function iniciarCelular() {
     var r = $('resumo'); r.textContent = '';
     function linha(txt) { var d = document.createElement('div'); d.textContent = txt; r.appendChild(d); }
     linha(estado.atual ? '▶ ' + (estado.atual.quem || 'Automática') + ': ' + nomeCurto(estado.atual) : 'Nada tocando');
-    estado.fila.slice(0, 3).forEach(function (m, i) { linha((i + 1) + '. ' + m.quem + ': ' + nomeCurto(m)); });
+    estado.fila.slice(0, 3).forEach(function (m, i) { linha((i + 1) + '. ' + (m.modo === 'musica' ? '🎵 ' : '🎤 ') + m.quem + ': ' + nomeCurto(m)); });
     var s = document.createElement('small'); s.textContent = 'Toque para ver a fila (' + estado.fila.length + ')'; r.appendChild(s);
 
     var f = $('filaCompleta'); f.textContent = '';
@@ -574,7 +577,7 @@ function iniciarCelular() {
   function mostrarMais() {
     resultados.slice(mostrados, mostrados + 15).forEach(function (m) {
       $('resultados').appendChild(linhaMusica(m.titulo, null, m.img, '+ Fila', function (b) {
-        var musica = { id: m.id, titulo: m.titulo, quem: nome, uid: Date.now() + '-' + Math.random() };
+        var musica = { id: m.id, titulo: m.titulo, quem: nome, modo: modo, uid: Date.now() + '-' + Math.random() };
         if (enviar({ tipo: 'add', musica: musica })) b.textContent = '✔';
       }));
     });
@@ -582,10 +585,15 @@ function iniciarCelular() {
     $('btMais').classList.toggle('hidden', mostrados >= resultados.length);
   }
 
+  function desenharModo() {
+    $('btModo').textContent = modo === 'musica' ? '🎵 Modo música (toque para karaokê)' : '🎤 Modo karaokê (toque para música)';
+    $('btModo').className = modo === 'musica' ? 'cinza' : '';
+  }
   function buscar(q) {
+    ultimaBusca = q;
     var box = $('resultados'); box.textContent = 'Buscando...';
     $('btMais').classList.add('hidden');
-    buscaYT(q + ' karaokê').then(function (lista) {
+    buscaYT(modo === 'musica' ? q : q + ' karaokê').then(function (lista) {
       resultados = lista; mostrados = 0; box.textContent = '';
       if (!lista.length) box.textContent = 'Nada encontrado.';
       mostrarMais();
@@ -613,6 +621,11 @@ function iniciarCelular() {
   $('btFecharRank').onclick = function () { $('modalRank').classList.add('hidden'); };
   $('btPremios').onclick = function () { enviar({ tipo: 'premios' }); };
   $('btNaoVotar').onclick = function () { $('modalVoto').classList.add('hidden'); };
+  $('btModo').onclick = function () {
+    modo = modo === 'musica' ? 'karaoke' : 'musica'; gravar('modo', modo); desenharModo();
+    if (ultimaBusca && $('resultados').querySelector('img')) buscar(ultimaBusca);
+  };
+  desenharModo();
   $('btBuscar').onclick = function () { var q = $('busca').value.trim(); if (q) buscar(q); };
   $('busca').onkeydown = function (e) { if (e.key === 'Enter') $('btBuscar').onclick(); };
   $('btSugestoes').onclick = sugerir;
